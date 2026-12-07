@@ -161,7 +161,7 @@ export default async function HomePage() {
               <p className="my-6 max-w-[480px] text-lg text-ink-soft sm:mb-9">
                 {scaleSentence}
               </p>
-              <div className="flex flex-wrap gap-x-11 gap-y-5">
+              <div className="flex flex-wrap gap-x-8 gap-y-5">
                 <div>
                   <div className="num text-[44px] leading-none text-ink">{totalGames}</div>
                   <div className="text-muted">games logged</div>

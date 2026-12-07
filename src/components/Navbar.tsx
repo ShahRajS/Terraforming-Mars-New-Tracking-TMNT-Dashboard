@@ -56,7 +56,7 @@ export function Navbar({ user }: NavbarProps) {
 
       <nav
         aria-label="Primary"
-        className="flex flex-1 flex-wrap items-center gap-x-7 gap-y-2"
+        className="order-3 flex w-full flex-wrap items-center gap-x-7 gap-y-1 lg:order-none lg:w-auto lg:flex-1"
       >
         {NAV_LINKS.map(({ href, label }) => {
           const active = href === "/" ? pathname === "/" : pathname.startsWith(href);
@@ -77,7 +77,7 @@ export function Navbar({ user }: NavbarProps) {
         })}
       </nav>
 
-      <div className="flex flex-wrap items-center gap-x-7 gap-y-3">
+      <div className="ml-auto flex flex-wrap items-center gap-x-6 gap-y-2">
         {user ? (
           <div className="flex items-center gap-4">
             <span className="max-w-[150px] truncate text-sm text-ink-soft">
