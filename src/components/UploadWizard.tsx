@@ -6,6 +6,7 @@ import { HexButton } from "@/components/HexButton";
 import { computeComponentSum, validateExtractedGame } from "@/lib/extractor";
 import { buildManualTemplate, extractGameLocallyInBrowser } from "@/lib/local-ocr";
 import { parseGameLog } from "@/lib/log-parser";
+import { scanGameLogText, type LogThreatFinding } from "@/lib/log-security";
 import type { ExtractedGame, ExtractedPlayer, ParsedGameLog } from "@/lib/types";
 
 interface UploadWizardProps {
@@ -16,7 +17,11 @@ export function UploadWizard({ demoMode }: UploadWizardProps) {
   const router = useRouter();
   const [screenshotFile, setScreenshotFile] = useState<File | null>(null);
   const [screenshotPreview, setScreenshotPreview] = useState<string | null>(null);
+  const [logInputMode, setLogInputMode] = useState<"file" | "paste">("file");
   const [logFile, setLogFile] = useState<File | null>(null);
+  const [pastedLogText, setPastedLogText] = useState("");
+  const [logFindings, setLogFindings] = useState<LogThreatFinding[]>([]);
+  const [logScannedClean, setLogScannedClean] = useState(false);
 
   const [extractMode, setExtractMode] = useState<"local" | "gemini" | null>(null);
   const [progressText, setProgressText] = useState<string | null>(null);
@@ -40,10 +45,53 @@ export function UploadWizard({ demoMode }: UploadWizardProps) {
     }
   }
 
-  async function parseOptionalLogClientSide(): Promise<ParsedGameLog | null> {
-    if (!logFile) return null;
-    const text = await logFile.text();
-    return parseGameLog(text);
+  async function handleLogFileChange(file: File | null) {
+    setError(null);
+    setLogFile(file);
+    setLogFindings([]);
+    setLogScannedClean(false);
+    if (!file) return;
+    const text = await file.text();
+    const scan = scanGameLogText(text);
+    setLogFindings(scan.findings);
+    setLogScannedClean(scan.safe);
+  }
+
+  function handlePastedLogChange(value: string) {
+    setError(null);
+    setPastedLogText(value);
+    if (!value.trim()) {
+      setLogFindings([]);
+      setLogScannedClean(false);
+      return;
+    }
+    const scan = scanGameLogText(value);
+    setLogFindings(scan.findings);
+    setLogScannedClean(scan.safe);
+  }
+
+  async function parseOptionalLogClientSide(): Promise<{
+    summary: ParsedGameLog | null;
+    blocked: boolean;
+  }> {
+    let rawText: string | null = null;
+    if (logInputMode === "file" && logFile) {
+      rawText = await logFile.text();
+    } else if (logInputMode === "paste" && pastedLogText.trim()) {
+      rawText = pastedLogText;
+    }
+    if (rawText === null) return { summary: null, blocked: false };
+
+    const scan = scanGameLogText(rawText);
+    setLogFindings(scan.findings);
+    setLogScannedClean(scan.safe);
+    if (!scan.safe) {
+      setError(
+        `Game log blocked by security scan: ${scan.findings.map((f) => f.message).join(" ")}`
+      );
+      return { summary: null, blocked: true };
+    }
+    return { summary: parseGameLog(scan.sanitizedText), blocked: false };
   }
 
   async function handleLocalOcr() {
@@ -55,7 +103,8 @@ export function UploadWizard({ demoMode }: UploadWizardProps) {
     setExtractMode("local");
     setProgressText("Starting local OCR...");
     try {
-      const parsedLog = await parseOptionalLogClientSide();
+      const { summary: parsedLog, blocked } = await parseOptionalLogClientSide();
+      if (blocked) return;
       const result = await extractGameLocallyInBrowser(screenshotFile, parsedLog, setProgressText);
       setExtracted(result);
       setLogSummary(parsedLog);
@@ -81,9 +130,16 @@ export function UploadWizard({ demoMode }: UploadWizardProps) {
     setExtractMode("gemini");
     setProgressText("Reading screenshot with Gemini Vision...");
     try {
+      const { blocked } = await parseOptionalLogClientSide();
+      if (blocked) return;
+
       const fd = new FormData();
       fd.append("screenshot", screenshotFile);
-      if (logFile) fd.append("log", logFile);
+      if (logInputMode === "file" && logFile) {
+        fd.append("log", logFile);
+      } else if (logInputMode === "paste" && pastedLogText.trim()) {
+        fd.append("logText", pastedLogText);
+      }
 
       const res = await fetch("/api/extract", { method: "POST", body: fd });
       const data = await res.json();
@@ -109,7 +165,8 @@ export function UploadWizard({ demoMode }: UploadWizardProps) {
       return;
     }
     setError(null);
-    const parsedLog = await parseOptionalLogClientSide();
+    const { summary: parsedLog, blocked } = await parseOptionalLogClientSide();
+    if (blocked) return;
     setExtracted(buildManualTemplate(parsedLog));
     setLogSummary(parsedLog);
     setMethodBadge(parsedLog ? "Manual entry (pre-filled from .txt log)" : "Manual entry");
@@ -177,7 +234,11 @@ export function UploadWizard({ demoMode }: UploadWizardProps) {
       };
       const fd = new FormData();
       fd.append("screenshot", screenshotFile);
-      if (logFile) fd.append("log", logFile);
+      if (logInputMode === "file" && logFile) {
+        fd.append("log", logFile);
+      } else if (logInputMode === "paste" && pastedLogText.trim()) {
+        fd.append("logText", pastedLogText);
+      }
       fd.append("game", JSON.stringify(payloadToSave));
       fd.append("notes", notes);
       fd.append("playedAt", playedAt);
@@ -240,31 +301,100 @@ export function UploadWizard({ demoMode }: UploadWizardProps) {
           </div>
 
           <div>
-            <label htmlFor="log-input" className="mb-2 block text-sm font-semibold text-ink">
-              Full game log .txt file (optional)
-            </label>
-            <label
-              htmlFor="log-input"
-              className={`flex min-h-[150px] cursor-pointer flex-col items-center justify-center rounded border-2 border-dashed p-5 text-center transition-colors ${
-                logFile
-                  ? "border-vp-cards bg-oxide"
-                  : "border-line bg-oxide hover:border-accent"
-              }`}
-            >
-              <span className="text-base font-semibold text-ink">
-                {logFile ? logFile.name : "Attach .txt game log"}
-              </span>
-              <span className="mt-1 text-sm text-muted">
-                Deterministic parser that verifies player names, corps, milestones, and greenery
-              </span>
-              <input
-                id="log-input"
-                type="file"
-                accept=".txt,text/plain"
-                className="sr-only"
-                onChange={(e) => setLogFile(e.target.files?.[0] ?? null)}
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+              <label
+                htmlFor={logInputMode === "file" ? "log-input" : "log-paste-input"}
+                className="text-sm font-semibold text-ink"
+              >
+                Full game log (optional)
+              </label>
+              <div className="inline-flex rounded border border-line bg-oxide p-0.5 text-xs">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setLogInputMode("file");
+                    setLogFindings([]);
+                    setLogScannedClean(false);
+                  }}
+                  className={`min-h-[32px] cursor-pointer rounded px-2.5 font-semibold transition-colors ${
+                    logInputMode === "file"
+                      ? "bg-accent text-oxide"
+                      : "text-muted hover:text-ink"
+                  }`}
+                >
+                  Upload .txt
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setLogInputMode("paste");
+                    if (pastedLogText.trim()) handlePastedLogChange(pastedLogText);
+                    else {
+                      setLogFindings([]);
+                      setLogScannedClean(false);
+                    }
+                  }}
+                  className={`min-h-[32px] cursor-pointer rounded px-2.5 font-semibold transition-colors ${
+                    logInputMode === "paste"
+                      ? "bg-accent text-oxide"
+                      : "text-muted hover:text-ink"
+                  }`}
+                >
+                  Paste text
+                </button>
+              </div>
+            </div>
+
+            {logInputMode === "file" ? (
+              <label
+                htmlFor="log-input"
+                className={`flex min-h-[150px] cursor-pointer flex-col items-center justify-center rounded border-2 border-dashed p-5 text-center transition-colors ${
+                  logFindings.length > 0
+                    ? "border-accent bg-oxide"
+                    : logFile
+                    ? "border-vp-cards bg-oxide"
+                    : "border-line bg-oxide hover:border-accent"
+                }`}
+              >
+                <span className="text-base font-semibold text-ink">
+                  {logFile ? logFile.name : "Attach .txt game log"}
+                </span>
+                <span className="mt-1 text-sm text-muted">
+                  Scanned for scripts, URLs, and binary payloads before parsing
+                </span>
+                <input
+                  id="log-input"
+                  type="file"
+                  accept=".txt,text/plain"
+                  className="sr-only"
+                  onChange={(e) => handleLogFileChange(e.target.files?.[0] ?? null)}
+                />
+              </label>
+            ) : (
+              <textarea
+                id="log-paste-input"
+                rows={5}
+                value={pastedLogText}
+                onChange={(e) => handlePastedLogChange(e.target.value)}
+                placeholder="Paste the full game log from terraforming-mars.herokuapp.com here..."
+                className="field-input min-h-[150px] resize-y text-sm"
               />
-            </label>
+            )}
+
+            {logFindings.length > 0 && (
+              <div
+                role="alert"
+                className="mt-2 rounded border border-accent bg-oxide px-3 py-2 text-xs text-ink"
+              >
+                <strong className="font-semibold text-accent">Security scan blocked log: </strong>
+                {logFindings.map((f) => f.message).join(" ")}
+              </div>
+            )}
+            {logScannedClean && logFindings.length === 0 && (
+              <p className="mt-2 text-xs font-semibold" style={{ color: "var(--vp-greenery)" }}>
+                Security scan passed — ready to parse.
+              </p>
+            )}
           </div>
         </div>
 

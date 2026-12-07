@@ -7,6 +7,7 @@ import {
 } from "@/lib/extractor";
 import { enrichWithGameLog } from "@/lib/local-ocr";
 import { parseGameLog } from "@/lib/log-parser";
+import { scanGameLogText } from "@/lib/log-security";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 
@@ -36,6 +37,7 @@ export async function POST(request: Request) {
     const formData = await request.formData();
     const screenshot = formData.get("screenshot");
     const logFile = formData.get("log");
+    const pastedLogRaw = formData.get("logText");
 
     if (!(screenshot instanceof File) || screenshot.size === 0) {
       return NextResponse.json(
@@ -58,6 +60,34 @@ export async function POST(request: Request) {
       );
     }
 
+    let rawLogText: string | null = null;
+    if (logFile instanceof File && logFile.size > 0) {
+      if (logFile.size > 2 * 1024 * 1024) {
+        return NextResponse.json(
+          { error: "Game log .txt file must be under 2 MB." },
+          { status: 400 }
+        );
+      }
+      rawLogText = await logFile.text();
+    } else if (typeof pastedLogRaw === "string" && pastedLogRaw.trim().length > 0) {
+      rawLogText = pastedLogRaw;
+    }
+
+    let logSummary = null;
+    if (rawLogText !== null) {
+      const scan = scanGameLogText(rawLogText);
+      if (!scan.safe) {
+        return NextResponse.json(
+          {
+            error: `Game log blocked by security scan: ${scan.findings.map((f) => f.message).join(" ")}`,
+            findings: scan.findings,
+          },
+          { status: 422 }
+        );
+      }
+      logSummary = parseGameLog(scan.sanitizedText);
+    }
+
     const arrayBuffer = await screenshot.arrayBuffer();
     const buffer = Buffer.from(arrayBuffer);
     const imageHash = crypto.createHash("sha256").update(buffer).digest("hex");
@@ -66,18 +96,6 @@ export async function POST(request: Request) {
       buffer,
       screenshot.type || "image/png"
     );
-
-    let logSummary = null;
-    if (logFile instanceof File && logFile.size > 0) {
-      if (logFile.size > 5 * 1024 * 1024) {
-        return NextResponse.json(
-          { error: "Game log .txt file must be under 5 MB." },
-          { status: 400 }
-        );
-      }
-      const logText = await logFile.text();
-      logSummary = parseGameLog(logText);
-    }
 
     const extracted = enrichWithGameLog(rawExtracted, logSummary);
     const warnings = validateExtractedGame(extracted);

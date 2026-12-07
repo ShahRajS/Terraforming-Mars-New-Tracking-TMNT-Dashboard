@@ -7,6 +7,7 @@ import {
   validateExtractedGame,
 } from "@/lib/extractor";
 import { parseGameLog } from "@/lib/log-parser";
+import { scanGameLogText } from "@/lib/log-security";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import type { ExtractedGame } from "@/lib/types";
@@ -52,6 +53,7 @@ export async function POST(request: Request) {
     const formData = await request.formData();
     const screenshot = formData.get("screenshot");
     const logFile = formData.get("log");
+    const pastedLogRaw = formData.get("logText");
     const gameJsonRaw = formData.get("game");
     const notes = String(formData.get("notes") ?? "").trim() || null;
     const playedAtRaw = String(formData.get("playedAt") ?? "").trim();
@@ -75,8 +77,26 @@ export async function POST(request: Request) {
 
     let logSummary = null;
     let logText: string | null = null;
+    let rawLogCandidate: string | null = null;
+
     if (logFile instanceof File && logFile.size > 0) {
-      logText = await logFile.text();
+      rawLogCandidate = await logFile.text();
+    } else if (typeof pastedLogRaw === "string" && pastedLogRaw.trim().length > 0) {
+      rawLogCandidate = pastedLogRaw;
+    }
+
+    if (rawLogCandidate !== null) {
+      const scan = scanGameLogText(rawLogCandidate);
+      if (!scan.safe) {
+        return NextResponse.json(
+          {
+            error: `Game log blocked by security scan: ${scan.findings.map((f) => f.message).join(" ")}`,
+            findings: scan.findings,
+          },
+          { status: 422 }
+        );
+      }
+      logText = scan.sanitizedText;
       logSummary = parseGameLog(logText);
     }
 
@@ -128,7 +148,7 @@ export async function POST(request: Request) {
       const { error: logErr } = await supabase.storage
         .from("game-uploads")
         .upload(logPath, Buffer.from(logText, "utf8"), {
-          contentType: "text/plain",
+          contentType: "text/plain; charset=utf-8",
           upsert: false,
         });
       if (!logErr) {
