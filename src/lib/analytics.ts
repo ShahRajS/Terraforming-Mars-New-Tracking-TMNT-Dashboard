@@ -56,13 +56,51 @@ export function normalizeGamesWithAliases(
   games: GameRecord[],
   aliases: PlayerAliasRow[]
 ): GameRecord[] {
-  if (!aliases.length) return games;
+  // First resolve explicit aliases, then unify case-only variants (e.g. "raj" and "Raj")
+  // by picking the most common spelling (tie-breaking toward capitalized variants).
+  const caseCounts = new Map<string, Map<string, number>>();
+
+  const recordSpelling = (rawName: string) => {
+    const resolved = resolveAlias(rawName, aliases);
+    const key = resolved.toLowerCase();
+    let variants = caseCounts.get(key);
+    if (!variants) {
+      variants = new Map();
+      caseCounts.set(key, variants);
+    }
+    variants.set(resolved, (variants.get(resolved) ?? 0) + 1);
+  };
+
+  for (const g of games) {
+    recordSpelling(g.winner_name);
+    for (const p of g.players) {
+      recordSpelling(p.player_name);
+    }
+  }
+
+  const canonicalByLower = new Map<string, string>();
+  for (const [lower, variants] of caseCounts.entries()) {
+    const best = [...variants.entries()].sort((a, b) => {
+      if (b[1] !== a[1]) return b[1] - a[1];
+      const aHasUpper = /[A-Z]/.test(a[0]) ? 1 : 0;
+      const bHasUpper = /[A-Z]/.test(b[0]) ? 1 : 0;
+      if (bHasUpper !== aHasUpper) return bHasUpper - aHasUpper;
+      return a[0].localeCompare(b[0]);
+    })[0][0];
+    canonicalByLower.set(lower, best);
+  }
+
+  const canonicalize = (rawName: string) => {
+    const resolved = resolveAlias(rawName, aliases);
+    return canonicalByLower.get(resolved.toLowerCase()) ?? resolved;
+  };
+
   return games.map((g) => ({
     ...g,
-    winner_name: resolveAlias(g.winner_name, aliases),
+    winner_name: canonicalize(g.winner_name),
     players: g.players.map((p) => ({
       ...p,
-      player_name: resolveAlias(p.player_name, aliases),
+      player_name: canonicalize(p.player_name),
     })),
   }));
 }

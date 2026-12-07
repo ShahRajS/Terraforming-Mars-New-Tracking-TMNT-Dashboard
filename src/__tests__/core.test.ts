@@ -189,4 +189,16 @@ describe("analytics engine", () => {
     const elo = computeEloRatings(games);
     expect(elo.Yeongbok).toBeGreaterThan(elo.Raj);
   });
+
+  it("automatically merges case-only player name differences without needing an alias", () => {
+    const demo = getDemoGames();
+    // Simulate a lowercase "raj" in one game and capitalized "Raj" in another
+    demo[0].players[2].player_name = "raj";
+    const normalized = normalizeGamesWithAliases(demo, []);
+    const lb = computeLeaderboard(normalized);
+    const rajEntries = lb.filter((e) => e.name.toLowerCase() === "raj");
+    expect(rajEntries).toHaveLength(1);
+    expect(rajEntries[0].name).toBe("Raj");
+    expect(rajEntries[0].games).toBe(2);
+  });
 });
