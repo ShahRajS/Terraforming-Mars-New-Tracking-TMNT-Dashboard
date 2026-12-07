@@ -1,21 +1,97 @@
 import Link from "next/link";
-import {
-  ArrowRight,
-  Award,
-  FileText,
-  Gamepad2,
-  Layers,
-  Trophy,
-  Upload,
-  Users,
-} from "lucide-react";
-import { VpBreakdownChart } from "@/components/Charts";
-import { HexStatTile, HexToken, type HexTone } from "@/components/HexTile";
+import { HexButtonLink } from "@/components/HexButton";
+import { HexClusterChart, type HexClusterPlayer } from "@/components/HexClusterChart";
+import { HexMesh } from "@/components/HexMesh";
+import { HexRecordRow, type HexRecordItem } from "@/components/HexRecord";
 import { LeaderboardTable } from "@/components/LeaderboardTable";
-import { computeLeaderboard, computeRecords } from "@/lib/analytics";
+import { VPLegend } from "@/components/VPLegend";
+import { computeLeaderboard, computeRecords, type LeaderboardEntry } from "@/lib/analytics";
 import { fetchAllGames } from "@/lib/data";
+import type { VpSourceKey } from "@/lib/hex-utils";
+import type { GameRecord } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
+
+function derivePlayerLatestCorp(games: GameRecord[], playerName: string): string {
+  for (const g of games) {
+    const match = g.players.find(
+      (p) => p.player_name.toLowerCase() === playerName.toLowerCase()
+    );
+    if (match && match.corporation) return match.corporation;
+  }
+  return "";
+}
+
+function deriveHeroHeadline(
+  games: GameRecord[],
+  leaderboard: LeaderboardEntry[]
+): string {
+  if (games.length === 0 || leaderboard.length === 0) {
+    return "Track every Terraforming Mars match";
+  }
+
+  const leader = leaderboard[0];
+  const second = leaderboard[1];
+
+  // Check if top two players are tied on both Elo and wins
+  if (second && leader.elo === second.elo && leader.wins === second.wins) {
+    return "Mars standings are tied at the top";
+  }
+
+  // Derive leader's top-game VP lead from their highest-scoring game
+  let topGameMargin = 0;
+  let leaderBestInMulti = -Infinity;
+  for (const g of games) {
+    const lp = g.players.find(
+      (p) => p.player_name.toLowerCase() === leader.name.toLowerCase()
+    );
+    if (!lp || g.players.length < 2) continue;
+    const bestOther = Math.max(
+      ...g.players
+        .filter((p) => p.player_name.toLowerCase() !== leader.name.toLowerCase())
+        .map((p) => p.total)
+    );
+    if (lp.total > leaderBestInMulti) {
+      leaderBestInMulti = lp.total;
+      topGameMargin = lp.total - bestOther;
+    }
+  }
+
+  const margin =
+    topGameMargin > 0
+      ? topGameMargin
+      : second
+      ? Math.round(leader.avgScore - second.avgScore)
+      : 0;
+
+  if (margin > 0) {
+    return `${leader.name} leads Mars by ${margin} ${margin === 1 ? "point" : "points"}`;
+  }
+
+  return `${leader.name} leads the Mars standings`;
+}
+
+function mapRecordToHex(
+  rec: ReturnType<typeof computeRecords>[number]
+): HexRecordItem {
+  const mapping: Record<string, { label: string; colorKey: VpSourceKey | "neutral" }> = {
+    "Highest Score": { label: "Top score", colorKey: "milestones" },
+    "Highest Terraform Rating": { label: "Top TR", colorKey: "tr" },
+    "Most Card VP": { label: "Card VP", colorKey: "cards" },
+    "Most Greenery VP": { label: "Greenery VP", colorKey: "greenery" },
+    "Most City VP": { label: "City VP", colorKey: "city" },
+    "Most Actions": { label: "Actions", colorKey: "neutral" },
+  };
+
+  const info = mapping[rec.label] ?? { label: rec.label, colorKey: "neutral" as const };
+  return {
+    value: rec.value,
+    label: info.label,
+    player: rec.player,
+    href: `/games/${rec.gameId}`,
+    colorKey: info.colorKey,
+  };
+}
 
 export default async function HomePage() {
   const { games } = await fetchAllGames();
@@ -27,199 +103,157 @@ export default async function HomePage() {
   const avgGens =
     totalGames > 0
       ? (games.reduce((acc, g) => acc + g.generations, 0) / totalGames).toFixed(1)
-      : "—";
+      : "0.0";
   const highScore = records.find((r) => r.label === "Highest Score");
 
-  return (
-    <div className="space-y-8">
-      {/* Hero */}
-      <section className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <p className="font-mono text-xs font-semibold uppercase tracking-widest text-orange-400">
-            Terraforming Mars Telemetry
-          </p>
-          <h1 className="mt-1 text-3xl sm:text-4xl font-bold tracking-tight text-white">
-            Mars Ledger Dashboard
+  if (totalGames === 0) {
+    return (
+      <section className="relative overflow-hidden">
+        <HexMesh />
+        <div className="relative mx-auto max-w-[1360px] px-5 py-16 sm:px-14 sm:py-24">
+          <h1 className="num max-w-[640px] text-[52px] leading-[0.95] text-ink sm:text-[76px]">
+            No games logged on Mars yet
           </h1>
-          <p className="mt-1.5 max-w-2xl text-sm text-slate-400">
-            Public standings, Elo ratings, VP breakdowns, and full card-by-card log analytics for{" "}
-            <span className="font-mono text-slate-300">terraforming-mars.herokuapp.com</span>.
+          <p className="my-6 max-w-[480px] text-lg text-ink-soft">
+            Upload an end-game screenshot from terraforming-mars.herokuapp.com to build your
+            leaderboard, hex VP breakdowns, and Hall of records.
           </p>
+          <HexButtonLink href="/upload">Upload a game</HexButtonLink>
         </div>
-        <Link
-          href="/upload"
-          className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-2 rounded-lg bg-orange-600 px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-orange-500"
-        >
-          <Upload className="h-4 w-4" aria-hidden="true" />
-          Upload Screenshot &amp; Log
-        </Link>
       </section>
+    );
+  }
 
-      {/* KPI Hex Board Strip */}
-      <section
-        className="flex flex-wrap items-center justify-center gap-4 sm:gap-6 lg:justify-between py-2"
-        aria-label="Key metrics"
-      >
-        <HexStatTile
-          tone="mars"
-          label="Games Logged"
-          value={totalGames}
-          sublabel={`${games.filter((g) => g.log_summary).length} with .txt logs`}
-          icon={<Gamepad2 className="h-5 w-5" aria-hidden="true" />}
-        />
-        <HexStatTile
-          tone="ocean"
-          label="Active Players"
-          value={activePlayers}
-          sublabel="Aliases unified"
-          icon={<Users className="h-5 w-5" aria-hidden="true" />}
-        />
-        <HexStatTile
-          tone="greenery"
-          label="Avg Generations"
-          value={avgGens}
-          sublabel="Per full match"
-          icon={<Layers className="h-5 w-5" aria-hidden="true" />}
-        />
-        <HexStatTile
-          tone="gold"
-          label="High Score"
-          value={highScore ? highScore.value : "—"}
-          sublabel={highScore ? `by ${highScore.player}` : "No games yet"}
-          icon={<Trophy className="h-5 w-5" aria-hidden="true" />}
-        />
-      </section>
+  const headline = deriveHeroHeadline(games, leaderboard);
+  const scaleSentence =
+    totalGames === 1
+      ? "One game logged so far. Each hexagon is 5 victory points, stacked from the base up in the order a player earned them."
+      : `${totalGames} games logged so far. Each hexagon is 5 average victory points, stacked from the base up in the order a player earns them.`;
 
-      {/* Main Analytics Grid */}
-      <div className="grid gap-6 lg:grid-cols-12">
-        <section className="lg:col-span-7 space-y-3">
-          <div className="flex items-center justify-between">
-            <h2 id="leaderboard-heading" className="text-lg font-semibold text-white">
-              Player Leaderboard
-            </h2>
-            <Link
-              href="/players"
-              className="inline-flex items-center gap-1 text-xs font-medium text-orange-400 hover:text-orange-300"
-            >
-              Compare H2H <ArrowRight className="h-3.5 w-3.5" />
-            </Link>
-          </div>
-          <LeaderboardTable entries={leaderboard} />
-        </section>
+  const clusterPlayers: HexClusterPlayer[] = leaderboard.map((entry) => ({
+    name: entry.name,
+    corporation: derivePlayerLatestCorp(games, entry.name),
+    totalVp: entry.games === 1 ? Math.round(entry.avgScore) : Number(entry.avgScore.toFixed(1)),
+    vp: {
+      tr: entry.avgTr,
+      milestones: entry.avgMilestones,
+      awards: entry.avgAwards,
+      greenery: entry.avgGreenery,
+      city: entry.avgCity,
+      cards: entry.avgCards,
+    },
+  }));
 
-        <section className="lg:col-span-5 rounded-xl border border-slate-800 bg-[#111827] p-5">
-          <h2 className="text-lg font-semibold text-white">Avg VP Source Breakdown</h2>
-          <p className="mt-0.5 mb-4 text-xs text-slate-400">
-            Where each player earns their points (TR, Milestones, Awards, Greenery, City, Cards)
-          </p>
-          <VpBreakdownChart entries={leaderboard} />
-        </section>
-      </div>
+  const hexRecords = records.map(mapRecordToHex);
 
-      {/* All-Time Records */}
-      {records.length > 0 && (
-        <section className="space-y-3">
-          <h2 className="text-lg font-semibold text-white flex items-center gap-2">
-            <Award className="h-5 w-5 text-amber-400" aria-hidden="true" />
-            Hall of Records
-          </h2>
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {records.map((rec) => {
-              const tone: HexTone = rec.label.includes("Greenery")
-                ? "greenery"
-                : rec.label.includes("City")
-                ? "city"
-                : rec.label.includes("Card")
-                ? "ocean"
-                : rec.label.includes("Score")
-                ? "gold"
-                : "mars";
-              return (
-                <Link
-                  key={rec.label}
-                  href={`/games/${rec.gameId}`}
-                  className="flex items-center justify-between gap-3 rounded-xl border border-slate-800 bg-[#111827] px-4 py-3 transition-colors hover:border-orange-500/40 hover:bg-[#151e30]"
-                >
-                  <div>
-                    <p className="text-xs font-medium text-slate-400">{rec.label}</p>
-                    <p className="mt-0.5 text-sm font-semibold text-white">{rec.player}</p>
+  return (
+    <div>
+      {/* Hero with faint HexMesh background */}
+      <section className="relative overflow-hidden">
+        <HexMesh />
+        <div className="relative mx-auto max-w-[1360px] px-5 pb-14 pt-8 sm:px-14 sm:pb-[72px] sm:pt-12">
+          <div className="flex flex-wrap items-end gap-x-20 gap-y-12">
+            {/* Left column */}
+            <div className="min-w-0 flex-[1_1_440px] max-w-[600px]">
+              <h1 className="num m-0 text-[52px] leading-[0.95] text-ink sm:text-[72px] lg:text-[84px]">
+                {headline}
+              </h1>
+              <p className="my-6 max-w-[480px] text-lg text-ink-soft sm:mb-9">
+                {scaleSentence}
+              </p>
+              <div className="flex flex-wrap gap-x-11 gap-y-5">
+                <div>
+                  <div className="num text-[44px] leading-none text-ink">{totalGames}</div>
+                  <div className="text-muted">games logged</div>
+                </div>
+                <div>
+                  <div className="num text-[44px] leading-none text-ink">{activePlayers}</div>
+                  <div className="text-muted">active players</div>
+                </div>
+                <div>
+                  <div className="num text-[44px] leading-none text-ink">{avgGens}</div>
+                  <div className="text-muted">average generations</div>
+                </div>
+                <div>
+                  <div className="num text-[44px] leading-none text-ink">
+                    {highScore ? highScore.value : "—"}
                   </div>
-                  <HexToken tone={tone} value={rec.value} unit={rec.unit} />
-                </Link>
-              );
-            })}
+                  <div className="text-muted">high score</div>
+                </div>
+              </div>
+            </div>
+
+            {/* Right column: HexClusterChart */}
+            <div className="min-w-0 flex-[1_1_520px]">
+              <HexClusterChart players={clusterPlayers} />
+            </div>
           </div>
+
+          <VPLegend className="relative mt-10" />
+        </div>
+      </section>
+
+      {/* Standings */}
+      <section className="mx-auto max-w-[1360px] px-5 pb-12 pt-6 sm:px-14">
+        <div className="mb-5 flex flex-wrap items-baseline justify-between gap-4">
+          <h2 id="leaderboard-heading" className="num m-0 text-[40px] leading-none text-ink">
+            Standings
+          </h2>
+          <Link
+            href="/players"
+            className="inline-flex min-h-[44px] items-center text-base font-semibold text-accent transition-colors hover:text-ink"
+          >
+            Compare H2H
+          </Link>
+        </div>
+        <LeaderboardTable entries={leaderboard} />
+      </section>
+
+      {/* Hall of records */}
+      {hexRecords.length > 0 && (
+        <section className="mx-auto max-w-[1360px] px-5 pb-14 pt-6 sm:px-14">
+          <h2 className="num m-0 mb-6 text-[40px] leading-none text-ink">Hall of records</h2>
+          <HexRecordRow items={hexRecords} />
         </section>
       )}
 
-      {/* Recent Games */}
-      <section className="space-y-3">
-        <div className="flex items-center justify-between">
-          <h2 className="text-lg font-semibold text-white">Recent Games</h2>
+      {/* Recent games */}
+      <section className="mx-auto max-w-[1360px] px-5 pb-14 sm:px-14">
+        <div className="mb-5 flex flex-wrap items-baseline justify-between gap-4">
+          <h2 className="num m-0 text-[40px] leading-none text-ink">Recent games</h2>
           <Link
             href="/games"
-            className="inline-flex items-center gap-1 text-xs font-medium text-orange-400 hover:text-orange-300"
+            className="inline-flex min-h-[44px] items-center text-base font-semibold text-accent transition-colors hover:text-ink"
           >
-            View all games <ArrowRight className="h-3.5 w-3.5" />
+            View all games
           </Link>
         </div>
 
-        <div className="grid gap-4 md:grid-cols-3">
-          {games.slice(0, 6).map((g) => (
-            <Link
-              key={g.id}
-              href={`/games/${g.id}`}
-              className="group flex flex-col justify-between rounded-xl border border-slate-800 bg-[#111827] p-5 transition-colors hover:border-orange-500/50 hover:bg-[#151e30]"
-            >
-              <div>
-                <div className="flex items-center justify-between gap-2 text-xs text-slate-400">
-                  <span className="font-mono">{g.played_at.slice(0, 10)}</span>
-                  <div className="flex items-center gap-1.5">
-                    {g.log_summary && (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-blue-500/15 px-2 py-0.5 text-[11px] font-medium text-blue-300">
-                        <FileText className="h-3 w-3" />
-                        Full Log
-                      </span>
-                    )}
-                    <span className="rounded-full bg-slate-800 px-2 py-0.5 font-mono text-[11px] text-slate-300">
-                      {g.generations} gens
-                    </span>
-                  </div>
-                </div>
-
-                <div className="mt-3 space-y-1.5">
+        <div className="space-y-3">
+          {games.slice(0, 6).map((g) => {
+            const logLabel = g.log_summary ? "Full log" : "Screenshot only";
+            return (
+              <div key={g.id} className="game-row-slot">
+                <Link href={`/games/${g.id}`} className="game-row-link">
+                  <span className="text-muted tabular-nums">{g.played_at.slice(0, 10)}</span>
+                  <span className="text-ink">
+                    {logLabel}, {g.generations}{" "}
+                    {g.generations === 1 ? "generation" : "generations"}
+                  </span>
                   {g.players.map((p) => (
-                    <div
-                      key={p.player_name}
-                      className="flex items-center justify-between text-sm"
-                    >
-                      <div className="flex items-center gap-2 min-w-0">
-                        <span
-                          className={`font-mono text-xs w-5 ${
-                            p.placement === 1 ? "text-amber-400 font-bold" : "text-slate-500"
-                          }`}
-                        >
-                          #{p.placement}
-                        </span>
-                        <span className="truncate font-medium text-slate-100">{p.player_name}</span>
-                        <span className="truncate text-xs text-slate-400">{p.corporation}</span>
-                      </div>
-                      <span className="font-mono font-semibold text-white tabular-nums">
-                        {p.total}
-                      </span>
-                    </div>
+                    <span key={p.player_name} className="inline-flex items-baseline gap-1.5 text-ink">
+                      <strong className="font-semibold">{p.player_name}</strong>
+                      {p.corporation ? (
+                        <span className="text-ink-soft">on {p.corporation}</span>
+                      ) : null}
+                      <span className="num text-[26px] leading-none">{p.total}</span>
+                    </span>
                   ))}
-                </div>
+                  <span className="ml-auto font-semibold text-accent">Inspect game</span>
+                </Link>
               </div>
-
-              <div className="mt-4 flex items-center justify-between border-t border-slate-800/80 pt-3 text-xs text-slate-400">
-                <span>Winner: {g.winner_name}</span>
-                <span className="font-medium text-orange-400 group-hover:translate-x-0.5 transition-transform">
-                  Inspect →
-                </span>
-              </div>
-            </Link>
-          ))}
+            );
+          })}
         </div>
       </section>
     </div>
