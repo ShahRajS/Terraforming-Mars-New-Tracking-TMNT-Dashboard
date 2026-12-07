@@ -10,6 +10,7 @@ import {
   Users,
 } from "lucide-react";
 import { VpBreakdownChart } from "@/components/Charts";
+import { HexStatTile, HexToken, type HexTone } from "@/components/HexTile";
 import { LeaderboardTable } from "@/components/LeaderboardTable";
 import { computeLeaderboard, computeRecords } from "@/lib/analytics";
 import { fetchAllGames } from "@/lib/data";
@@ -54,51 +55,39 @@ export default async function HomePage() {
         </Link>
       </section>
 
-      {/* KPI Strip */}
-      <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4" aria-label="Key metrics">
-        <div className="rounded-xl border border-slate-800 bg-[#111827] p-5">
-          <div className="flex items-center justify-between text-xs font-medium text-slate-400">
-            <span>Games Recorded</span>
-            <Gamepad2 className="h-4 w-4 text-orange-400" aria-hidden="true" />
-          </div>
-          <p className="mt-2 font-mono text-3xl font-bold text-white tabular-nums">{totalGames}</p>
-          <p className="mt-1 text-xs text-slate-400">
-            {games.filter((g) => g.log_summary).length} with full .txt game logs
-          </p>
-        </div>
-
-        <div className="rounded-xl border border-slate-800 bg-[#111827] p-5">
-          <div className="flex items-center justify-between text-xs font-medium text-slate-400">
-            <span>Tracked Players</span>
-            <Users className="h-4 w-4 text-blue-400" aria-hidden="true" />
-          </div>
-          <p className="mt-2 font-mono text-3xl font-bold text-white tabular-nums">
-            {activePlayers}
-          </p>
-          <p className="mt-1 text-xs text-slate-400">Aliases merged automatically</p>
-        </div>
-
-        <div className="rounded-xl border border-slate-800 bg-[#111827] p-5">
-          <div className="flex items-center justify-between text-xs font-medium text-slate-400">
-            <span>Avg Generations</span>
-            <Layers className="h-4 w-4 text-emerald-400" aria-hidden="true" />
-          </div>
-          <p className="mt-2 font-mono text-3xl font-bold text-white tabular-nums">{avgGens}</p>
-          <p className="mt-1 text-xs text-slate-400">Across all archived games</p>
-        </div>
-
-        <div className="rounded-xl border border-slate-800 bg-[#111827] p-5">
-          <div className="flex items-center justify-between text-xs font-medium text-slate-400">
-            <span>All-Time High Score</span>
-            <Trophy className="h-4 w-4 text-amber-400" aria-hidden="true" />
-          </div>
-          <p className="mt-2 font-mono text-3xl font-bold text-amber-300 tabular-nums">
-            {highScore ? highScore.value : "—"}
-          </p>
-          <p className="mt-1 text-xs text-slate-400">
-            {highScore ? `Set by ${highScore.player}` : "Upload your first game"}
-          </p>
-        </div>
+      {/* KPI Hex Board Strip */}
+      <section
+        className="flex flex-wrap items-center justify-center gap-4 sm:gap-6 lg:justify-between py-2"
+        aria-label="Key metrics"
+      >
+        <HexStatTile
+          tone="mars"
+          label="Games Logged"
+          value={totalGames}
+          sublabel={`${games.filter((g) => g.log_summary).length} with .txt logs`}
+          icon={<Gamepad2 className="h-5 w-5" aria-hidden="true" />}
+        />
+        <HexStatTile
+          tone="ocean"
+          label="Active Players"
+          value={activePlayers}
+          sublabel="Aliases unified"
+          icon={<Users className="h-5 w-5" aria-hidden="true" />}
+        />
+        <HexStatTile
+          tone="greenery"
+          label="Avg Generations"
+          value={avgGens}
+          sublabel="Per full match"
+          icon={<Layers className="h-5 w-5" aria-hidden="true" />}
+        />
+        <HexStatTile
+          tone="gold"
+          label="High Score"
+          value={highScore ? highScore.value : "—"}
+          sublabel={highScore ? `by ${highScore.player}` : "No games yet"}
+          icon={<Trophy className="h-5 w-5" aria-hidden="true" />}
+        />
       </section>
 
       {/* Main Analytics Grid */}
@@ -135,24 +124,30 @@ export default async function HomePage() {
             Hall of Records
           </h2>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {records.map((rec) => (
-              <Link
-                key={rec.label}
-                href={`/games/${rec.gameId}`}
-                className="flex items-center justify-between rounded-xl border border-slate-800 bg-[#111827] p-4 transition-colors hover:border-orange-500/40 hover:bg-[#151e30]"
-              >
-                <div>
-                  <p className="text-xs font-medium text-slate-400">{rec.label}</p>
-                  <p className="mt-0.5 text-sm font-semibold text-white">{rec.player}</p>
-                </div>
-                <div className="text-right">
-                  <span className="font-mono text-xl font-bold text-orange-400 tabular-nums">
-                    {rec.value}
-                  </span>
-                  <span className="ml-1 text-xs text-slate-400">{rec.unit}</span>
-                </div>
-              </Link>
-            ))}
+            {records.map((rec) => {
+              const tone: HexTone = rec.label.includes("Greenery")
+                ? "greenery"
+                : rec.label.includes("City")
+                ? "city"
+                : rec.label.includes("Card")
+                ? "ocean"
+                : rec.label.includes("Score")
+                ? "gold"
+                : "mars";
+              return (
+                <Link
+                  key={rec.label}
+                  href={`/games/${rec.gameId}`}
+                  className="flex items-center justify-between gap-3 rounded-xl border border-slate-800 bg-[#111827] px-4 py-3 transition-colors hover:border-orange-500/40 hover:bg-[#151e30]"
+                >
+                  <div>
+                    <p className="text-xs font-medium text-slate-400">{rec.label}</p>
+                    <p className="mt-0.5 text-sm font-semibold text-white">{rec.player}</p>
+                  </div>
+                  <HexToken tone={tone} value={rec.value} unit={rec.unit} />
+                </Link>
+              );
+            })}
           </div>
         </section>
       )}

@@ -2,6 +2,7 @@
 
 import { Swords } from "lucide-react";
 import { useMemo, useState } from "react";
+import { HexStatTile } from "@/components/HexTile";
 import { computeHeadToHead } from "@/lib/analytics";
 import type { GameRecord } from "@/lib/types";
 
@@ -65,42 +66,34 @@ export function HeadToHeadPanel({
           {playerA} and {playerB} haven&apos;t played a recorded game together yet.
         </p>
       ) : (
-        <div className="grid gap-3 sm:grid-cols-4">
-          <div className="rounded-lg border border-slate-800 bg-[#0c1220] p-4">
-            <p className="text-xs text-slate-400">Shared Games</p>
-            <p className="mt-1 font-mono text-2xl font-bold text-white tabular-nums">
-              {h2h.sharedGames}
-            </p>
-          </div>
-          <div className="rounded-lg border border-slate-800 bg-[#0c1220] p-4">
-            <p className="text-xs text-slate-400">Finished Ahead</p>
-            <p className="mt-1 font-mono text-2xl font-bold tabular-nums">
-              <span className="text-orange-400">{h2h.aAhead}</span>
-              <span className="mx-1.5 text-slate-600">–</span>
-              <span className="text-blue-400">{h2h.bAhead}</span>
-            </p>
-          </div>
-          <div className="rounded-lg border border-slate-800 bg-[#0c1220] p-4">
-            <p className="text-xs text-slate-400">Outright Wins</p>
-            <p className="mt-1 font-mono text-2xl font-bold tabular-nums">
-              <span className="text-emerald-400">{h2h.aWins}</span>
-              <span className="mx-1.5 text-slate-600">–</span>
-              <span className="text-emerald-400">{h2h.bWins}</span>
-            </p>
-          </div>
-          <div className="rounded-lg border border-slate-800 bg-[#0c1220] p-4">
-            <p className="text-xs text-slate-400">
-              Avg VP Margin ({playerA} − {playerB})
-            </p>
-            <p
-              className={`mt-1 font-mono text-2xl font-bold tabular-nums ${
-                h2h.avgMargin >= 0 ? "text-emerald-400" : "text-red-400"
-              }`}
-            >
-              {h2h.avgMargin >= 0 ? "+" : ""}
-              {h2h.avgMargin.toFixed(1)}
-            </p>
-          </div>
+        <div className="flex flex-wrap items-center justify-center gap-4 lg:justify-around py-2">
+          <HexStatTile
+            size="sm"
+            tone="city"
+            label="Shared Games"
+            value={h2h.sharedGames}
+          />
+          <HexStatTile
+            size="sm"
+            tone="mars"
+            label="Finished Ahead"
+            value={`${h2h.aAhead}–${h2h.bAhead}`}
+            sublabel={`${playerA} vs ${playerB}`}
+          />
+          <HexStatTile
+            size="sm"
+            tone="gold"
+            label="Outright Wins"
+            value={`${h2h.aWins}–${h2h.bWins}`}
+            sublabel={`${playerA} vs ${playerB}`}
+          />
+          <HexStatTile
+            size="sm"
+            tone={h2h.avgMargin >= 0 ? "greenery" : "ocean"}
+            label="Avg VP Margin"
+            value={`${h2h.avgMargin >= 0 ? "+" : ""}${h2h.avgMargin.toFixed(1)}`}
+            sublabel={`${playerA} − ${playerB}`}
+          />
         </div>
       )}
     </section>

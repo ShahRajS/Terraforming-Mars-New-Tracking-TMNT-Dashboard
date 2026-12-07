@@ -56,7 +56,7 @@ export function Navbar({ user, demoMode }: NavbarProps) {
           href="/"
           className="flex items-center gap-2.5 font-semibold tracking-tight text-slate-50 transition-opacity hover:opacity-90"
         >
-          <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-gradient-to-br from-orange-500 to-red-700 shadow-sm shadow-orange-950/50">
+          <span className="hex-clip flex h-10 w-9 items-center justify-center bg-gradient-to-br from-orange-500 to-red-700 shadow-sm shadow-orange-950/50">
             <Flame className="h-5 w-5 text-white" aria-hidden="true" />
           </span>
           <span className="text-base sm:text-lg">

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, Trophy } from "lucide-react";
 import { PlayerTrendChart } from "@/components/Charts";
+import { HexStatTile } from "@/components/HexTile";
 import { computeCorpStats, computeLeaderboard } from "@/lib/analytics";
 import { fetchAllGames } from "@/lib/data";
 import { formatSeconds } from "@/lib/extractor";
@@ -61,39 +62,42 @@ export default async function PlayerProfilePage({
         </div>
       </div>
 
-      <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
-        <div className="rounded-xl border border-slate-800 bg-[#111827] p-4">
-          <p className="text-xs text-slate-400">Record</p>
-          <p className="mt-1 font-mono text-2xl font-bold text-white tabular-nums">
-            {entry.wins}W – {entry.games - entry.wins}L
-          </p>
-          <p className="text-xs text-emerald-400">{Math.round(entry.winRate * 100)}% win rate</p>
-        </div>
-        <div className="rounded-xl border border-slate-800 bg-[#111827] p-4">
-          <p className="text-xs text-slate-400">Avg Score</p>
-          <p className="mt-1 font-mono text-2xl font-bold text-white tabular-nums">
-            {entry.avgScore.toFixed(1)}
-          </p>
-          <p className="text-xs text-slate-400">Best: {entry.bestScore} VP</p>
-        </div>
-        <div className="rounded-xl border border-slate-800 bg-[#111827] p-4">
-          <p className="text-xs text-slate-400">Avg Placement</p>
-          <p className="mt-1 font-mono text-2xl font-bold text-white tabular-nums">
-            {entry.avgPlacement.toFixed(2)}
-          </p>
-        </div>
-        <div className="rounded-xl border border-slate-800 bg-[#111827] p-4">
-          <p className="text-xs text-slate-400">Avg TR / Card VP</p>
-          <p className="mt-1 font-mono text-2xl font-bold text-white tabular-nums">
-            {entry.avgTr.toFixed(1)} / {entry.avgCards.toFixed(1)}
-          </p>
-        </div>
-        <div className="rounded-xl border border-slate-800 bg-[#111827] p-4">
-          <p className="text-xs text-slate-400">Avg Time Used</p>
-          <p className="mt-1 font-mono text-2xl font-bold text-white tabular-nums">
-            {formatSeconds(entry.avgTimeSeconds)}
-          </p>
-        </div>
+      <section className="flex flex-wrap items-center justify-center gap-4 lg:justify-between py-1">
+        <HexStatTile
+          size="sm"
+          tone="gold"
+          label="Record"
+          value={`${entry.wins}W–${entry.games - entry.wins}L`}
+          sublabel={`${Math.round(entry.winRate * 100)}% win rate`}
+        />
+        <HexStatTile
+          size="sm"
+          tone="mars"
+          label="Avg Score"
+          value={entry.avgScore.toFixed(1)}
+          sublabel={`Best: ${entry.bestScore} VP`}
+        />
+        <HexStatTile
+          size="sm"
+          tone="greenery"
+          label="Avg Place"
+          value={entry.avgPlacement.toFixed(2)}
+          sublabel={`${entry.games} games`}
+        />
+        <HexStatTile
+          size="sm"
+          tone="ocean"
+          label="Avg TR / Cards"
+          value={`${entry.avgTr.toFixed(0)}/${entry.avgCards.toFixed(0)}`}
+          sublabel="VP per game"
+        />
+        <HexStatTile
+          size="sm"
+          tone="city"
+          label="Avg Time"
+          value={formatSeconds(entry.avgTimeSeconds)}
+          sublabel="Timed games"
+        />
       </section>
 
       <div className="grid gap-6 lg:grid-cols-12">
