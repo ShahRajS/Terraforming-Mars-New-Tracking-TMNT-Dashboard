@@ -1,0 +1,199 @@
+import { GoogleGenAI } from "@google/genai";
+import type { ExtractedGame, ExtractedPlayer } from "./types";
+
+const EXTRACTION_PROMPT = `You are reading an end-of-game screenshot from the Terraforming Mars web app (terraforming-mars.herokuapp.com).
+Extract the standings table and VP chart and return ONLY valid JSON matching this schema:
+
+{
+  "is_tm_result": boolean,          // false if this is not a Terraforming Mars end-game score screen
+  "winner": string,                 // name in the "<name> won!" banner
+  "generations": number,            // from "Victory point breakdown after N generations"
+  "players": [
+    {
+      "name": string,               // underlined player name
+      "corporation": string,        // corporation name below the player name
+      "tr": number,                 // orange globe icon column (Terraform Rating)
+      "milestones": number,         // "M" column
+      "awards": number,             // "A" column
+      "greenery": number,           // green tree icon column
+      "city": number,               // grey city icon column
+      "cards": number,              // "VP" circle column
+      "escape_penalty": number,     // hourglass column if present, else 0 (usually 0 or negative)
+      "total": number,              // "Total" column
+      "megacredits": number | null, // yellow M€ column (grey text)
+      "time": string | null,        // clock column, e.g. "25:49" or "1:02:03"
+      "actions": number | null,     // red arrow column
+      "vp_by_generation": number[]  // best-effort VP reading per generation from the line chart (1..generations); [] if unreadable
+    }
+  ]
+}
+List players in the exact row order shown in the table.`;
+
+export class NotAResultScreenshotError extends Error {
+  constructor(message = "This image does not appear to be a Terraforming Mars results screen.") {
+    super(message);
+    this.name = "NotAResultScreenshotError";
+  }
+}
+
+export function parseTimeToSeconds(raw: string | number | null | undefined): number | null {
+  if (raw === null || raw === undefined || raw === "") return null;
+  if (typeof raw === "number" && Number.isFinite(raw)) return Math.max(0, Math.round(raw));
+  const parts = String(raw).trim().split(":").map((part) => Number.parseInt(part, 10));
+  if (parts.some((n) => Number.isNaN(n) || n < 0)) return null;
+  return parts.reduce((acc, n) => acc * 60 + n, 0);
+}
+
+export function formatSeconds(seconds: number | null | undefined): string {
+  if (seconds === null || seconds === undefined || Number.isNaN(seconds)) return "—";
+  const total = Math.max(0, Math.round(seconds));
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const s = total % 60;
+  if (h > 0) return `${h}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+  return `${m}:${String(s).padStart(2, "0")}`;
+}
+
+function toInt(val: unknown, fallback = 0): number {
+  const n = Number(val);
+  return Number.isFinite(n) ? Math.round(n) : fallback;
+}
+
+function toNullableInt(val: unknown): number | null {
+  if (val === null || val === undefined || val === "") return null;
+  const n = Number(val);
+  return Number.isFinite(n) ? Math.round(n) : null;
+}
+
+export function computeComponentSum(p: ExtractedPlayer): number {
+  return p.tr + p.milestones + p.awards + p.greenery + p.city + p.cards + p.escape_penalty;
+}
+
+export function validateExtractedGame(game: ExtractedGame): string[] {
+  const warnings: string[] = [];
+  if (!game.generations || game.generations < 1) {
+    warnings.push("Generation count looks invalid.");
+  }
+  if (game.players.length < 1) {
+    warnings.push("No players detected in standings table.");
+    return warnings;
+  }
+
+  for (const p of game.players) {
+    const sum = computeComponentSum(p);
+    if (sum !== p.total) {
+      warnings.push(`${p.name}: VP categories sum to ${sum}, but Total is ${p.total}.`);
+    }
+  }
+
+  const maxScore = Math.max(...game.players.map((p) => p.total));
+  const winnerRow = game.players.find(
+    (p) => p.name.toLowerCase() === game.winner.toLowerCase()
+  );
+  if (!winnerRow) {
+    warnings.push(`Winner "${game.winner}" does not match any player row.`);
+  } else if (winnerRow.total !== maxScore) {
+    warnings.push(`Winner "${game.winner}" (${winnerRow.total} VP) does not have the highest score (${maxScore} VP).`);
+  }
+
+  return warnings;
+}
+
+export function computePlacements(game: ExtractedGame): Record<string, number> {
+  const sorted = [...game.players].sort((a, b) => {
+    const aWin = a.name.toLowerCase() === game.winner.toLowerCase() ? 0 : 1;
+    const bWin = b.name.toLowerCase() === game.winner.toLowerCase() ? 0 : 1;
+    if (aWin !== bWin) return aWin - bWin;
+    if (b.total !== a.total) return b.total - a.total;
+    return (b.megacredits ?? 0) - (a.megacredits ?? 0);
+  });
+  const map: Record<string, number> = {};
+  sorted.forEach((p, idx) => {
+    map[p.name] = idx + 1;
+  });
+  return map;
+}
+
+export function buildGameFingerprint(game: ExtractedGame): string {
+  const parts = game.players
+    .map((p) => `${p.name.trim().toLowerCase()}:${p.corporation.trim().toLowerCase()}:${p.total}`)
+    .sort();
+  return `${game.generations}|${parts.join("|")}`;
+}
+
+export function parseExtractionPayload(raw: Record<string, unknown>): ExtractedGame {
+  if (raw.is_tm_result === false || !Array.isArray(raw.players) || raw.players.length === 0) {
+    throw new NotAResultScreenshotError();
+  }
+
+  const players: ExtractedPlayer[] = raw.players.map((item) => {
+    const p = item as Record<string, unknown>;
+    const vpArr = Array.isArray(p.vp_by_generation)
+      ? p.vp_by_generation.map((v) => toInt(v, 0)).filter((v) => v >= 0)
+      : [];
+
+    return {
+      name: String(p.name ?? "").trim(),
+      corporation: String(p.corporation ?? "").trim(),
+      tr: toInt(p.tr),
+      milestones: toInt(p.milestones),
+      awards: toInt(p.awards),
+      greenery: toInt(p.greenery),
+      city: toInt(p.city),
+      cards: toInt(p.cards),
+      escape_penalty: toInt(p.escape_penalty),
+      total: toInt(p.total),
+      megacredits: toNullableInt(p.megacredits),
+      time_seconds: parseTimeToSeconds(
+        (p.time as string | number | null | undefined) ??
+          (p.time_seconds as number | null | undefined)
+      ),
+      actions: toNullableInt(p.actions),
+      vp_by_generation: vpArr,
+    };
+  });
+
+  return {
+    winner: String(raw.winner ?? players[0]?.name ?? "").trim(),
+    generations: toInt(raw.generations, 1),
+    players,
+  };
+}
+
+export async function extractGameFromScreenshot(
+  imageBuffer: Buffer,
+  mimeType: string
+): Promise<ExtractedGame> {
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey) {
+    throw new Error("GEMINI_API_KEY is not configured on the server.");
+  }
+
+  const ai = new GoogleGenAI({ apiKey });
+  const model = process.env.GEMINI_MODEL || "gemini-2.5-flash";
+
+  const response = await ai.models.generateContent({
+    model,
+    contents: [
+      {
+        inlineData: {
+          data: imageBuffer.toString("base64"),
+          mimeType,
+        },
+      },
+      EXTRACTION_PROMPT,
+    ],
+    config: {
+      responseMimeType: "application/json",
+      temperature: 0,
+    },
+  });
+
+  const text = response.text;
+  if (!text) {
+    throw new Error("Gemini returned an empty response.");
+  }
+
+  const parsed = JSON.parse(text) as Record<string, unknown>;
+  return parseExtractionPayload(parsed);
+}

@@ -1,0 +1,200 @@
+import crypto from "crypto";
+import { NextResponse } from "next/server";
+import { fetchAllGames } from "@/lib/data";
+import {
+  buildGameFingerprint,
+  computePlacements,
+  validateExtractedGame,
+} from "@/lib/extractor";
+import { parseGameLog } from "@/lib/log-parser";
+import { isSupabaseConfigured } from "@/lib/supabase/config";
+import { createServerSupabaseClient } from "@/lib/supabase/server";
+import type { ExtractedGame } from "@/lib/types";
+
+export const runtime = "nodejs";
+
+export async function GET() {
+  const { games, demoMode } = await fetchAllGames();
+  return NextResponse.json({ games, demoMode });
+}
+
+export async function POST(request: Request) {
+  if (!isSupabaseConfigured()) {
+    return NextResponse.json(
+      {
+        error:
+          "Supabase is not configured yet. Add NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY to publish games.",
+      },
+      { status: 503 }
+    );
+  }
+
+  const supabase = await createServerSupabaseClient();
+  if (!supabase) {
+    return NextResponse.json({ error: "Supabase client unavailable." }, { status: 503 });
+  }
+
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
+    return NextResponse.json({ error: "Sign in required." }, { status: 401 });
+  }
+  if (!user.email_confirmed_at) {
+    return NextResponse.json(
+      { error: "Verify your email address before publishing games." },
+      { status: 403 }
+    );
+  }
+
+  try {
+    const formData = await request.formData();
+    const screenshot = formData.get("screenshot");
+    const logFile = formData.get("log");
+    const gameJsonRaw = formData.get("game");
+    const notes = String(formData.get("notes") ?? "").trim() || null;
+    const playedAtRaw = String(formData.get("playedAt") ?? "").trim();
+
+    if (!(screenshot instanceof File) || screenshot.size === 0) {
+      return NextResponse.json({ error: "Screenshot file is required." }, { status: 400 });
+    }
+    if (typeof gameJsonRaw !== "string") {
+      return NextResponse.json({ error: "Parsed game payload is required." }, { status: 400 });
+    }
+
+    const game = JSON.parse(gameJsonRaw) as ExtractedGame;
+    const warnings = validateExtractedGame(game);
+    if (game.players.length === 0) {
+      return NextResponse.json({ error: "At least one player is required." }, { status: 400 });
+    }
+
+    const imgBuf = Buffer.from(await screenshot.arrayBuffer());
+    const imageHash = crypto.createHash("sha256").update(imgBuf).digest("hex");
+    const fingerprint = buildGameFingerprint(game);
+
+    let logSummary = null;
+    let logText: string | null = null;
+    if (logFile instanceof File && logFile.size > 0) {
+      logText = await logFile.text();
+      logSummary = parseGameLog(logText);
+    }
+
+    const herokuGameId = logSummary?.herokuGameId ?? null;
+
+    // Duplicate check
+    const dupConditions = [`image_hash.eq.${imageHash}`, `fingerprint.eq.${fingerprint}`];
+    if (herokuGameId) dupConditions.push(`heroku_game_id.eq.${herokuGameId}`);
+
+    const { data: existing } = await supabase
+      .from("games")
+      .select("id")
+      .or(dupConditions.join(","))
+      .limit(1);
+
+    if (existing && existing.length > 0) {
+      return NextResponse.json(
+        { error: "This game has already been uploaded.", existingGameId: existing[0].id },
+        { status: 409 }
+      );
+    }
+
+    // Upload screenshot to Supabase Storage
+    const ext = screenshot.name.split(".").pop()?.toLowerCase() || "png";
+    const filePrefix = `${user.id}/${Date.now()}-${crypto.randomBytes(4).toString("hex")}`;
+    const screenshotPath = `${filePrefix}.${ext}`;
+
+    const { error: uploadErr } = await supabase.storage
+      .from("game-uploads")
+      .upload(screenshotPath, imgBuf, {
+        contentType: screenshot.type || "image/png",
+        upsert: false,
+      });
+
+    if (uploadErr) {
+      return NextResponse.json(
+        { error: `Screenshot upload failed: ${uploadErr.message}` },
+        { status: 500 }
+      );
+    }
+
+    const {
+      data: { publicUrl: screenshotUrl },
+    } = supabase.storage.from("game-uploads").getPublicUrl(screenshotPath);
+
+    let logUrl: string | null = null;
+    if (logText) {
+      const logPath = `${filePrefix}.txt`;
+      const { error: logErr } = await supabase.storage
+        .from("game-uploads")
+        .upload(logPath, Buffer.from(logText, "utf8"), {
+          contentType: "text/plain",
+          upsert: false,
+        });
+      if (!logErr) {
+        logUrl = supabase.storage.from("game-uploads").getPublicUrl(logPath).data.publicUrl;
+      }
+    }
+
+    const playedAt = playedAtRaw ? new Date(playedAtRaw).toISOString() : new Date().toISOString();
+
+    const { data: insertedGame, error: gameErr } = await supabase
+      .from("games")
+      .insert({
+        played_at: playedAt,
+        generations: game.generations,
+        winner_name: game.winner,
+        heroku_game_id: herokuGameId,
+        image_hash: imageHash,
+        fingerprint,
+        screenshot_url: screenshotUrl,
+        log_url: logUrl,
+        log_summary: logSummary,
+        notes,
+        uploader_id: user.id,
+      })
+      .select("id")
+      .single();
+
+    if (gameErr || !insertedGame) {
+      return NextResponse.json(
+        { error: `Failed to save game: ${gameErr?.message ?? "Unknown error"}` },
+        { status: 500 }
+      );
+    }
+
+    const placements = computePlacements(game);
+    const playerRows = game.players.map((p) => ({
+      game_id: insertedGame.id,
+      player_name: p.name.trim(),
+      corporation: p.corporation.trim(),
+      tr: p.tr,
+      milestones: p.milestones,
+      awards: p.awards,
+      greenery: p.greenery,
+      city: p.city,
+      cards: p.cards,
+      escape_penalty: p.escape_penalty,
+      total: p.total,
+      megacredits: p.megacredits,
+      time_seconds: p.time_seconds,
+      actions: p.actions,
+      placement: placements[p.name] ?? 1,
+      vp_by_generation: p.vp_by_generation ?? [],
+    }));
+
+    const { error: playersErr } = await supabase.from("game_players").insert(playerRows);
+    if (playersErr) {
+      await supabase.from("games").delete().eq("id", insertedGame.id);
+      return NextResponse.json(
+        { error: `Failed to save player standings: ${playersErr.message}` },
+        { status: 500 }
+      );
+    }
+
+    return NextResponse.json({ id: insertedGame.id, warnings }, { status: 201 });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : "Failed to publish game.";
+    return NextResponse.json({ error: message }, { status: 500 });
+  }
+}

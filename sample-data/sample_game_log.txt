@@ -1,0 +1,690 @@
+First player this generation is Raj
+Good luck Rishi!
+Good luck Raj!
+Good luck Yeongbok!
+Generation 1
+Raj played Curiosity II
+Raj gained 2:p:steel:
+Raj kept 6 project cards
+Yeongbok played Ecoline
+Yeongbok gained 2:p:plants:
+Yeongbok gained 3:r:plants:
+Yeongbok kept 3 project cards
+Rishi played Polaris
+Rishi kept 3 project cards
+Raj played Prospecting
+Raj added a new Colony tile: Iapetus
+Raj built a colony on Iapetus
+Raj gained 1:i:tr:
+Raj played Research Grant
+Raj gained 8:r:mc:
+Yeongbok played Biolab
+Yeongbok gained 1:p:plants:
+Yeongbok drew 3 card(s)
+You drew Airliners,Mangrove,Toll Station
+Yeongbok played Corporate Archives
+Yeongbok gained 13:r:mc:
+Yeongbok drew 2 card(s)
+You drew Mining Expedition,Power Grid
+Rishi played Galilean Mining
+Rishi gained 2:p:titanium:
+Rishi played Strategic Base Planning
+Rishi built a colony on Luna
+Rishi gained 2:p:mc:
+Rishi placed city tile at 55
+Rishi drew 1 card(s)
+You drew Earth Office
+Raj played Inventors' Guild [ -9:r:mc: ]
+Raj used Inventors' Guild action
+Raj bought 0 card(s)
+Yeongbok used Power Plant:SP standard project
+Yeongbok played Lunar Exports [ -19:r:mc: ]
+Yeongbok gained 2:p:plants:
+Rishi took the first action of Polaris corporation
+Rishi placed ocean tile at 13
+Rishi drew 2 card(s)
+You drew Productive Outpost,Subterranean Reservoir
+Rishi gained 1:p:mc: because of Polaris
+Rishi gained 4:r:mc: because of Polaris
+Rishi played Technology Demonstration [ -5:r:mc: ]
+Rishi drew 2 card(s)
+You drew Venus Allies,Security Fleet
+Raj played Power Plant [ -4:r:mc: ]
+Raj gained 1:p:energy:
+Raj played Geothermal Power [ -11:r:mc: ]
+Raj gained 2:p:energy:
+Yeongbok passed
+Rishi played Earth Office [ -1:r:mc: ]
+Rishi played Subterranean Reservoir [ -11:r:mc: ]
+Rishi placed ocean tile at 06
+Rishi drew 1 card(s)
+You drew Big Asteroid
+Rishi gained 1:p:mc: because of Polaris
+Rishi gained 4:r:mc: because of Polaris
+Raj passed
+Rishi played Productive Outpost
+Rishi gained 2:r:mc:
+Rishi passed
+Generation 2
+First player this generation is Yeongbok
+Raj bought 0 card(s)
+Rishi bought 2 card(s)
+You bought Ice Moon Colony,Space Wargames
+Yeongbok bought 1 card(s)
+You bought Giant Ice Asteroid
+Yeongbok played Domed Crater [ -24:r:mc: ]
+Yeongbok gained 3:p:mc:
+Yeongbok lost 1:p:energy:
+Yeongbok gained 3:r:plants:
+Yeongbok placed city tile at 19
+Yeongbok gained 2:r:mc: from 1 ocean(s)
+Yeongbok used Convert Plants standard action
+Yeongbok placed greenery tile at 12
+Yeongbok gained 4:r:mc: from 2 ocean(s)
+Rishi played Ice Moon Colony [ -2:r:titanium: -17:r:mc: ]
+Rishi built a colony on Iapetus
+Rishi gained 1:i:tr:
+Rishi placed ocean tile at 63
+Rishi gained 2:r:titanium:
+Rishi gained 1:p:mc: because of Polaris
+Rishi gained 4:r:mc: because of Polaris
+Rishi ended turn
+Raj played Earth Catapult [ -23:r:mc: ]
+Raj spent 3:r:energy: to trade with Luna
+Raj gained 4:r:mc:
+Rishi gained 2:r:mc:
+Yeongbok passed
+Rishi used Sell Patents standard project
+Rishi sold 1 patents
+Rishi used Aquifer standard project
+Rishi placed ocean tile at 33
+Rishi gained 2:r:plants:
+Rishi gained 1:p:mc: because of Polaris
+Rishi gained 4:r:mc: because of Polaris
+Raj used Inventors' Guild action
+Raj bought 1 card(s)
+You bought Sub-Crust Measurements
+Raj passed
+Rishi passed
+Generation 3
+First player this generation is Rishi
+Rishi bought 3 card(s)
+You bought Sponsors,Mercurian Alloys,Earth Elevator
+Raj bought 2 card(s)
+You bought Dawn City,Spin-Inducing Asteroid
+Yeongbok bought 2 card(s)
+You bought Mining Rights,Penguins
+Rishi played Big Asteroid [ -4:r:titanium: -15:r:mc: ]
+Rishi gained 4:r:titanium:
+Yeongbok lost 4:r:plants: because of Rishi
+Rishi played Sponsors [ -3:r:mc: ]
+Rishi gained 2:p:mc:
+Raj used Inventors' Guild action
+Raj bought 1 card(s)
+You bought Law Suit
+Raj played Sub-Crust Measurements [ -4:r:steel: -10:r:mc: ]
+Yeongbok played Mining Rights [ -9:r:mc: ]
+Yeongbok gained 1:p:titanium:
+Yeongbok placed Mining Rights tile at 21
+Yeongbok gained 1:r:plants:
+Yeongbok gained 1:r:titanium:
+Yeongbok played Hermetic Order of Mars [ -10:r:mc: ]
+Yeongbok gained 2:p:mc:
+Yeongbok gained 10:r:mc:
+Rishi played Security Fleet [ -2:r:titanium: -6:r:mc: ]
+Rishi used Security Fleet action
+Rishi added 1:cr:fighter: to Security Fleet
+Raj used Sub-Crust Measurements action
+Raj drew 1 card(s)
+You drew Terraforming Ganymede
+Raj spent 3:r:energy: to trade with Iapetus
+Raj gained 1:i:tr:
+Cards played by Raj cost 1:r:mc: less this generation
+Cards played by Rishi cost 1:r:mc: less this generation
+Yeongbok played Mining Expedition [ -12:r:mc: ]
+Yeongbok gained 2:r:steel:
+Rishi lost 2:r:plants: because of Yeongbok
+Yeongbok passed
+Rishi passed
+Raj passed
+Generation 4
+First player this generation is Raj
+Rishi bought 2 card(s)
+You bought AI Central,Media Group
+Raj bought 1 card(s)
+You bought Trade Envoys
+Yeongbok bought 1 card(s)
+You bought ArchaeBacteria
+Raj spent 3:r:energy: to trade with Iapetus
+Raj gained 1:i:tr:
+Cards played by Raj cost 1:r:mc: less this generation
+Cards played by Rishi cost 1:r:mc: less this generation
+Raj played Trade Envoys [ -3:r:mc: ]
+Yeongbok used Convert Plants standard action
+Yeongbok placed greenery tile at 20
+Yeongbok gained 1:r:steel:
+Yeongbok gained 2:r:mc: from 1 ocean(s)
+Yeongbok played Giant Ice Asteroid [ -2:r:titanium: -30:r:mc: ]
+Yeongbok gained 1:p:heat:
+Yeongbok placed ocean tile at 07
+Yeongbok gained 4:r:mc: from 2 ocean(s)
+Rishi gained 1:p:mc: because of Polaris
+Yeongbok placed ocean tile at 34
+Yeongbok gained 2:r:plants:
+Yeongbok gained 2:r:mc: from 1 ocean(s)
+Rishi gained 1:p:mc: because of Polaris
+Rishi played Earth Elevator [ -3:r:titanium: -30:r:mc: ]
+Rishi gained 3:p:titanium:
+Rishi ended turn
+Raj played Rover Construction [ -2:r:steel: -1:r:mc: ]
+Raj used Sub-Crust Measurements action
+Raj drew 1 card(s)
+You drew Venus Shuttles
+Yeongbok played ArchaeBacteria [ -6:r:mc: ]
+Yeongbok gained 1:p:plants:
+Yeongbok passed
+Rishi passed
+Raj used Inventors' Guild action
+Raj bought 1 card(s)
+You bought Greenhouses
+Raj played Spin-Inducing Asteroid [ -13:r:mc: ]
+Raj passed
+Generation 5
+First player this generation is Yeongbok
+Rishi bought 1 card(s)
+You bought Io Sulphur Research
+Yeongbok bought 1 card(s)
+You bought Astra Mechanica
+Raj bought 2 card(s)
+You bought Olympus Conference,Atalanta Planitia Lab
+Yeongbok claimed Coastguard milestone
+Yeongbok used Convert Plants standard action
+Yeongbok placed greenery tile at 26
+Yeongbok gained 1:r:plants:
+Yeongbok gained 2:r:mc: from 1 ocean(s)
+Rishi played Io Sulphur Research [ -17:r:mc: ]
+Rishi drew 1 card(s)
+You drew Decomposers
+Rishi used Aquifer standard project
+Rishi placed ocean tile at 32
+Rishi gained 2:r:plants:
+Rishi gained 2:r:mc: from 1 ocean(s)
+Rishi gained 1:p:mc: because of Polaris
+Rishi gained 4:r:mc: because of Polaris
+Raj spent 3:r:energy: to trade with Luna
+Raj increased Luna colony track 1 step(s)
+Raj gained 13:r:mc:
+Rishi gained 2:r:mc:
+Raj played Olympus Conference [ -2:r:steel: -4:r:mc: ]
+Raj added 1:cr:science: to Olympus Conference
+Yeongbok claimed Gardener milestone
+Yeongbok played Astra Mechanica [ -7:r:mc: ]
+Yeongbok returned Giant Ice Asteroid to their hand
+Yeongbok returned Mining Expedition to their hand
+Rishi used Security Fleet action
+Rishi added 1:cr:fighter: to Security Fleet
+Rishi played Media Group [ -3:r:mc: ]
+Raj used Sub-Crust Measurements action
+Raj drew 1 card(s)
+You drew Lichen
+Raj used Inventors' Guild action
+Raj bought 1 card(s)
+You bought Lava Flows
+Yeongbok played Toll Station [ -1:r:titanium: -9:r:mc: ]
+Yeongbok gained 6:p:mc:
+Yeongbok passed
+Rishi played Decomposers [ -5:r:mc: ]
+Rishi added 1:cr:microbe: to Decomposers
+Rishi spent 3:r:titanium: to trade with Mercury
+Rishi gained 1:p:titanium:
+Raj played Atalanta Planitia Lab [ -8:r:mc: ]
+Raj drew 2 card(s)
+You drew Lunar Beam,Mars University
+Raj removed a:cr:science: from Olympus Conference to draw a card
+Raj drew 1 card(s)
+You drew Ironworks
+Raj played Mars University [ -6:r:mc: ]
+Raj added 1:cr:science: to Olympus Conference
+Raj is using their Mars University effect to draw a card by discarding a card.
+Raj discarded Ironworks
+Raj drew 1 card(s)
+You drew Bushes
+Rishi passed
+Raj played Business Contacts [ -5:r:mc: ]
+Raj drew 2 card(s)
+You drew Titan Shuttles,Satellites
+Raj played Lichen [ -5:r:mc: ]
+Raj gained 1:p:plants:
+Raj passed
+Generation 6
+First player this generation is Rishi
+Raj bought 2 card(s)
+You bought Research Coordination,Venus Governor
+Rishi bought 2 card(s)
+You bought Refugee Camps,Solar Reflectors
+Yeongbok bought 1 card(s)
+You bought Mass Converter
+Rishi played Solar Reflectors [ -7:r:titanium: -2:r:mc: ]
+Rishi gained 5:p:heat:
+Rishi claimed Sponsor milestone
+Raj used Sub-Crust Measurements action
+Raj drew 1 card(s)
+You drew Static Harvesting
+Raj used Inventors' Guild action
+Raj bought 0 card(s)
+Yeongbok played Giant Ice Asteroid [ -1:r:titanium: -33:r:mc: ]
+Yeongbok gained 1:p:heat:
+Yeongbok placed ocean tile at 28
+Yeongbok gained 2:r:plants:
+Rishi gained 1:p:mc: because of Polaris
+Yeongbok placed ocean tile at 43
+Yeongbok gained 1:r:plants:
+Yeongbok gained 2:r:mc: from 1 ocean(s)
+Rishi gained 1:p:mc: because of Polaris
+Rishi lost 2:r:plants: because of Yeongbok
+Yeongbok used Convert Plants standard action
+Yeongbok placed greenery tile at 25
+Yeongbok gained 2:r:plants:
+Yeongbok gained 4:r:mc: from 2 ocean(s)
+Rishi played Refugee Camps [ -7:r:mc: ]
+Rishi used Power Plant:SP standard project
+Raj played Research Coordination [ -2:r:mc: ]
+Raj played Venus Governor [ -2:r:mc: ]
+Raj gained 2:p:mc:
+Yeongbok used Convert Plants standard action
+Yeongbok placed greenery tile at 35
+Yeongbok gained 2:r:plants:
+Yeongbok gained 4:r:mc: from 2 ocean(s)
+Yeongbok played Penguins [ -7:r:mc: ]
+Rishi used Refugee Camps action
+Rishi lost 1:p:mc:
+Rishi added 1:cr:camp: to Refugee Camps
+Rishi passed
+Raj played Lunar Beam [ -11:r:mc: ]
+Raj lost 2:p:mc:
+Raj gained 2:p:energy:
+Raj gained 2:p:heat:
+Raj spent 3:r:energy: to trade with Luna
+Raj increased Luna colony track 1 step(s)
+Raj gained 7:r:mc:
+Rishi gained 2:r:mc:
+Yeongbok used Sell Patents standard project
+Yeongbok sold 2 patents
+Yeongbok spent 9:r:mc: to trade with Ganymede
+Yeongbok gained 6:r:plants:
+Raj played Dawn City [ -13:r:mc: ]
+Raj gained 1:p:titanium:
+Raj lost 1:p:energy:
+Raj gained 2:r:mc:
+Raj passed
+Yeongbok used Convert Plants standard action
+Yeongbok placed greenery tile at 27
+Yeongbok gained 1:r:plants:
+Yeongbok gained 2:r:mc: from 1 ocean(s)
+Yeongbok used Penguins action
+Yeongbok added 1:cr:animal: to Penguins
+Yeongbok passed
+Generation 7
+First player this generation is Raj
+Rishi bought 2 card(s)
+You bought Ganymede Colony,Peroxide Power
+Yeongbok bought 2 card(s)
+You bought Robot Pollinators,Grass
+Raj bought 2 card(s)
+You bought Robotic Workforce,Giant Solar Shade
+Raj spent 3:r:energy: to trade with Iapetus
+Raj increased Iapetus colony track 1 step(s)
+Raj gained 2:i:tr:
+Cards played by Raj cost 1:r:mc: less this generation
+Cards played by Rishi cost 1:r:mc: less this generation
+Raj used Sub-Crust Measurements action
+Raj drew 1 card(s)
+You drew Immigrant City
+Yeongbok used City standard project
+Yeongbok placed city tile at 17
+Raj gained 2:r:mc:
+Yeongbok used Convert Plants standard action
+Yeongbok placed greenery tile at 24
+Yeongbok gained 1:r:plants:
+Yeongbok gained 4:r:mc: from 2 ocean(s)
+Rishi played Peroxide Power [ -6:r:mc: ]
+Rishi lost 1:p:mc:
+Rishi gained 2:p:energy:
+Rishi played Ganymede Colony [ -5:r:titanium: -4:r:mc: ]
+Raj gained 2:r:mc:
+Raj played Immigrant City [ -4:r:steel: -2:r:mc: ]
+Raj placed city tile at 36
+Raj gained 2:r:plants:
+Raj gained 2:r:mc: from 1 ocean(s)
+Raj drew 1 card(s)
+You drew Floater Leasing
+Raj gained 2:r:mc:
+Raj gained 1:p:mc:
+Raj used Inventors' Guild action
+Raj bought 1 card(s)
+You bought Space Station
+Yeongbok played Grass [ -11:r:mc: ]
+Yeongbok gained 1:p:plants:
+Yeongbok gained 3:r:plants:
+Yeongbok used Convert Plants standard action
+Yeongbok placed greenery tile at 14
+Yeongbok drew 1 card(s)
+You drew Comet for Venus
+Rishi used Greenery standard project
+Rishi placed greenery tile at 56
+Rishi drew 1 card(s)
+You drew Community Services
+Rishi used Security Fleet action
+Rishi added 1:cr:fighter: to Security Fleet
+Raj played Space Station [ -1:r:titanium: -4:r:mc: ]
+Raj played Robotic Workforce [ -6:r:mc: ]
+Raj removed a:cr:science: from Olympus Conference to draw a card
+Raj drew 1 card(s)
+You drew Adaptation Technology
+Raj is using their Mars University effect to draw a card by discarding a card.
+Raj discarded Static Harvesting
+Raj drew 1 card(s)
+You drew Soil Enrichment
+Raj copied Geothermal Power production with Robotic Workforce
+Raj gained 2:p:energy:
+Yeongbok played Comet for Venus [ -1:r:titanium: -8:r:mc: ]
+Raj lost 4:r:mc: because of Yeongbok
+Yeongbok used Penguins action
+Yeongbok added 1:cr:animal: to Penguins
+Rishi used Refugee Camps action
+Rishi lost 1:p:mc:
+Rishi added 1:cr:camp: to Refugee Camps
+Rishi passed
+Raj played Law Suit [ 0 ]
+Raj stole 2 :r:mc: from Yeongbok
+Raj passed
+Yeongbok passed
+Generation 8
+First player this generation is Yeongbok
+Rishi bought 2 card(s)
+You bought Soletta,Asteroid Mining
+Yeongbok bought 3 card(s)
+You bought Noctis City,Homeostasis Bureau,Topsoil Contract
+Raj bought 2 card(s)
+You bought Capital,Lunar Mining
+Yeongbok used Convert Plants standard action
+Yeongbok placed greenery tile at 11
+Yeongbok gained 2:r:mc: from 1 ocean(s)
+Yeongbok played Mining Expedition [ -12:r:mc: ]
+Yeongbok gained 2:r:steel:
+Raj lost 2:r:plants: because of Yeongbok
+Rishi played Asteroid Mining [ -6:r:titanium: -12:r:mc: ]
+Rishi gained 2:p:titanium:
+Rishi played Luna Metropolis [ -18:r:mc: ]
+Rishi gained 6:p:mc:
+Raj gained 2:r:mc:
+Raj gained 1:p:mc:
+Raj spent 3:r:energy: to trade with Luna
+Raj increased Luna colony track 1 step(s)
+Raj gained 10:r:mc:
+Rishi gained 2:r:mc:
+Raj used Sub-Crust Measurements action
+Raj drew 1 card(s)
+You drew Indentured Workers
+Yeongbok played Homeostasis Bureau [ -5:r:steel: -6:r:mc: ]
+Yeongbok gained 2:p:heat:
+Yeongbok used Air Scrapping standard project
+Yeongbok drew 1 card(s)
+You drew Virus
+Rishi used Sell Patents standard project
+Rishi sold 1 patents
+Rishi used Asteroid:SP standard project
+Raj used Inventors' Guild action
+Raj bought 0 card(s)
+Raj played Lunar Mining [ -9:r:mc: ]
+Raj gained 3:p:titanium:
+Yeongbok funded Botanist award
+Yeongbok used Penguins action
+Yeongbok added 1:cr:animal: to Penguins
+Rishi used Convert Heat standard action
+Rishi spent 3:r:energy: to trade with Iapetus
+Rishi gained 1:i:tr:
+Cards played by Raj cost 1:r:mc: less this generation
+Cards played by Rishi cost 1:r:mc: less this generation
+Raj played Lava Flows [ -15:r:mc: ]
+Raj placed Lava Flows tile at 09
+Raj gained 1:r:steel:
+Raj drew 1 card(s)
+You drew Luna Governor
+Raj played Luna Governor [ -1:r:mc: ]
+Raj gained 2:p:mc:
+Yeongbok passed
+Rishi used Refugee Camps action
+Rishi lost 1:p:mc:
+Rishi added 1:cr:camp: to Refugee Camps
+Rishi passed
+Raj played Adaptation Technology [ -9:r:mc: ]
+Raj added 1:cr:science: to Olympus Conference
+Raj is using their Mars University effect to draw a card by discarding a card.
+Raj discarded Soil Enrichment
+Raj drew 1 card(s)
+You drew Dusk Laser Mining
+Raj played Dusk Laser Mining [ -1:r:titanium: ]
+Raj gained 1:p:titanium:
+Raj lost 1:p:energy:
+Raj gained 4:r:titanium:
+Raj played Titan Shuttles [ -4:r:titanium: -6:r:mc: ]
+Raj used Titan Shuttles action
+Raj added 2:cr:floater: to Titan Shuttles
+Raj passed
+Generation 9
+First player this generation is Rishi
+Yeongbok bought 2 card(s)
+You bought Imported Nitrogen,Ants
+Raj bought 2 card(s)
+You bought Quantum Extractor,Vesta Shipyard
+Rishi bought 2 card(s)
+You bought Titanium Mine,Rad-Chem Factory
+Rishi spent 3:r:energy: to trade with Iapetus
+Rishi gained 1:i:tr:
+Cards played by Raj cost 1:r:mc: less this generation
+Cards played by Rishi cost 1:r:mc: less this generation
+Rishi played Soletta [ -8:r:titanium: -10:r:mc: ]
+Rishi gained 7:p:heat:
+Raj spent 3:r:energy: to trade with Luna
+Raj increased Luna colony track 1 step(s)
+Raj gained 7:r:mc:
+Rishi gained 2:r:mc:
+Raj played Quantum Extractor [ -10:r:mc: ]
+Raj gained 4:p:energy:
+Raj removed a:cr:science: from Olympus Conference to draw a card
+Raj drew 1 card(s)
+You drew Sister Planet Support
+Raj is using their Mars University effect to draw a card by discarding a card.
+Raj discarded Floater Leasing
+Raj drew 1 card(s)
+You drew Invention Contest
+Yeongbok used City standard project
+Yeongbok placed city tile at 15
+Raj gained 2:r:mc:
+Raj gained 1:p:mc:
+Yeongbok used Convert Plants standard action
+Yeongbok placed greenery tile at 23
+Yeongbok gained 1:r:plants:
+Yeongbok gained 2:r:mc: from 1 ocean(s)
+Rishi played Rad-Chem Factory [ -7:r:mc: ]
+Rishi lost 1:p:energy:
+Rishi played Titanium Mine [ -6:r:mc: ]
+Rishi gained 1:p:titanium:
+Raj used Sub-Crust Measurements action
+Raj drew 1 card(s)
+You drew Media Archives
+Raj used Inventors' Guild action
+Raj bought 0 card(s)
+Yeongbok played Ants [ -9:r:mc: ]
+Yeongbok used Convert Heat standard action
+Yeongbok gained 3:r:mc:
+Rishi used Convert Heat standard action
+Rishi used Air Scrapping standard project
+Raj played Giant Solar Shade [ -5:r:titanium: -5:r:mc: ]
+Raj played Invention Contest [ 0 ]
+Raj added 1:cr:science: to Olympus Conference
+Raj drew 1 card(s)
+You drew Mohole Lake
+Raj is using their Mars University effect to draw a card by discarding a card.
+Raj discarded Mohole Lake
+Raj drew 1 card(s)
+You drew Investment Loan
+Yeongbok played Topsoil Contract [ -8:r:mc: ]
+Yeongbok gained 3:r:plants:
+Yeongbok used Ants action
+Yeongbok removed 1:cr:microbe: from Rishi's Decomposers
+Yeongbok added 1:cr:microbe: to Ants
+Yeongbok gained 1:r:mc:
+Rishi used Refugee Camps action
+Rishi lost 1:p:mc:
+Rishi added 1:cr:camp: to Refugee Camps
+Rishi passed
+Raj used Titan Shuttles action
+Raj added 2:cr:floater: to Titan Shuttles
+Raj played Sister Planet Support [ -4:r:mc: ]
+Raj gained 3:p:mc:
+Yeongbok spent 9:r:mc: to trade with Enceladus
+Yeongbok added 4:cr:microbe: to Ants
+Yeongbok gained 4:r:mc:
+Yeongbok used Penguins action
+Yeongbok added 1:cr:animal: to Penguins
+Raj played Capital [ -5:r:steel: -13:r:mc: ]
+Raj gained 5:p:mc:
+Raj lost 2:p:energy:
+Raj placed Capital tile at 42
+Raj gained 1:r:plants:
+Raj gained 6:r:mc: from 3 ocean(s)
+Raj drew 1 card(s)
+You drew Aquifer Pumping
+Raj gained 2:r:mc:
+Raj gained 1:p:mc:
+Raj played Bushes [ -7:r:mc: ]
+Raj gained 2:p:plants:
+Raj gained 2:r:plants:
+Yeongbok played Robot Pollinators [ -9:r:mc: ]
+Yeongbok gained 1:p:plants:
+Yeongbok gained 2:r:plants:
+Yeongbok used Convert Plants standard action
+Yeongbok placed greenery tile at 18
+Raj played Indentured Workers
+Raj played Vesta Shipyard [ 0 ]
+Raj gained 1:p:titanium:
+Yeongbok played Virus [ -1:r:mc: ]
+Raj lost 5:r:plants: because of Yeongbok
+Yeongbok passed
+Raj used Sell Patents standard project
+Raj sold 2 patents
+Raj played Satellites [ -3:r:mc: ]
+Raj gained 9:p:mc:
+Raj passed
+Generation 10
+First player this generation is Raj
+Raj bought 1 card(s)
+You bought Standard Technology
+Rishi bought 3 card(s)
+You bought Advanced Alloys,Imported GHG,Fusion Power
+Yeongbok bought 2 card(s)
+You bought Deimos Down:promo,Heat Trappers
+Raj used Sub-Crust Measurements action
+Raj drew 1 card(s)
+You drew Cryo-Sleep
+Raj played Standard Technology [ -4:r:mc: ]
+Raj removed a:cr:science: from Olympus Conference to draw a card
+Raj drew 1 card(s)
+You drew Designed Microorganisms
+Raj is using their Mars University effect to draw a card by discarding a card.
+Raj discarded Designed Microorganisms
+Raj drew 1 card(s)
+You drew Mining Colony
+Yeongbok played Deimos Down:promo [ -3:r:titanium: -22:r:mc: ]
+Yeongbok gained 4:r:steel:
+Yeongbok gained 9:r:mc:
+Yeongbok placed Deimos Down tile at 58
+Yeongbok gained 1:r:titanium:
+Yeongbok gained 2:r:mc: from 1 ocean(s)
+Raj lost 5:r:plants: because of Yeongbok
+Yeongbok played Imported Nitrogen [ -1:r:titanium: -20:r:mc: ]
+Yeongbok gained 4:r:plants:
+Yeongbok added 3:cr:microbe: to Ants
+Yeongbok gained 3:r:mc:
+Yeongbok added 2:cr:animal: to Penguins
+Rishi played Advanced Alloys [ -9:r:mc: ]
+Rishi played Mercurian Alloys [ -3:r:mc: ]
+Raj used Titan Shuttles action
+Raj used Inventors' Guild action
+Raj bought 0 card(s)
+Yeongbok used Convert Plants standard action
+Yeongbok placed greenery tile at 16
+Yeongbok played Heat Trappers [ -3:r:steel: ]
+Yeongbok gained 1:p:energy:
+Rishi lost 2:p:heat: because of Yeongbok
+Rishi played Space Wargames [ -5:r:titanium: ]
+Rishi added 4:cr:fighter: to Space Wargames
+Rishi spent 3:r:titanium: to trade with Luna
+Rishi gained 4:r:mc:
+Rishi gained 2:r:mc:
+Raj spent 3:r:energy: to trade with Iapetus
+Raj increased Iapetus colony track 1 step(s)
+Raj gained 1:i:tr:
+Cards played by Raj cost 1:r:mc: less this generation
+Cards played by Rishi cost 1:r:mc: less this generation
+Raj played Terraforming Ganymede [ -8:r:titanium: -2:r:mc: ]
+Raj gained 4:i:tr:
+Yeongbok used Penguins action
+Yeongbok added 1:cr:animal: to Penguins
+Yeongbok used Ants action
+Yeongbok removed 1:cr:microbe: from Yeongbok's Ants
+Yeongbok added 1:cr:microbe: to Ants
+Yeongbok gained 1:r:mc:
+Rishi used Greenery standard project
+Rishi placed greenery tile at 60
+Rishi gained 2:r:steel:
+Rishi used Air Scrapping standard project
+Raj played Investment Loan [ 0 ]
+Raj lost 1:p:mc:
+Raj gained 10:r:mc:
+Raj played Media Archives [ -5:r:mc: ]
+Raj gained 16:r:mc:
+Yeongbok used Asteroid:SP standard project
+Yeongbok gained 3:r:mc:
+Yeongbok used Asteroid:SP standard project
+Yeongbok gained 3:r:mc:
+Rishi used Convert Heat standard action
+Rishi used Security Fleet action
+Rishi added 1:cr:fighter: to Security Fleet
+Raj funded Thermalist award
+Raj used City standard project
+Raj gained 3:r:mc: because of Standard Technology
+Raj placed city tile at 05
+Raj gained 2:r:mc: from 1 ocean(s)
+Raj gained 2:r:mc:
+Raj gained 1:p:mc:
+Yeongbok passed
+Rishi used Refugee Camps action
+Rishi lost 1:p:mc:
+Rishi added 1:cr:camp: to Refugee Camps
+Rishi played Imported GHG [ -3:r:mc: ]
+Rishi gained 1:p:heat:
+Rishi gained 3:r:heat:
+Rishi gained 3:r:mc:
+Raj played Greenhouses [ -1:r:steel: -1:r:mc: ]
+Raj gained 10:r:plants:
+Raj used Convert Plants standard action
+Raj placed greenery tile at 41
+Raj gained 1:r:plants:
+Raj gained 4:r:mc: from 2 ocean(s)
+Raj drew 1 card(s)
+You drew Maxwell Base
+Rishi passed
+Raj played Maxwell Base [ -15:r:mc: ]
+Raj lost 1:p:energy:
+Raj gained 2:r:mc:
+Raj gained 1:p:mc:
+Raj funded Contractor award
+Raj passed
+Final greenery placement
+Yeongbok placed greenery tile at 22
+Yeongbok gained 1:r:plants:
+Yeongbok placed greenery tile at 08
+This game id was gb7e0c0a22efb
