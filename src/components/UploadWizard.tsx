@@ -1,20 +1,8 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import {
-  AlertTriangle,
-  CheckCircle2,
-  Cpu,
-  Edit3,
-  FileText,
-  ImagePlus,
-  Loader2,
-  Plus,
-  Sparkles,
-  Trash2,
-  UploadCloud,
-} from "lucide-react";
 import { useState } from "react";
+import { HexButton } from "@/components/HexButton";
 import { computeComponentSum, validateExtractedGame } from "@/lib/extractor";
 import { buildManualTemplate, extractGameLocallyInBrowser } from "@/lib/local-ocr";
 import { parseGameLog } from "@/lib/log-parser";
@@ -65,18 +53,18 @@ export function UploadWizard({ demoMode }: UploadWizardProps) {
     }
     setError(null);
     setExtractMode("local");
-    setProgressText("Starting deterministic local OCR...");
+    setProgressText("Starting local OCR...");
     try {
       const parsedLog = await parseOptionalLogClientSide();
       const result = await extractGameLocallyInBrowser(screenshotFile, parsedLog, setProgressText);
       setExtracted(result);
       setLogSummary(parsedLog);
-      setMethodBadge("Local Browser OCR (Zero AI)");
+      setMethodBadge("Local browser OCR (zero AI)");
     } catch (err) {
       setError(
         err instanceof Error
           ? err.message
-          : "Local OCR could not parse this screenshot. Try Gemini Vision or Manual Entry."
+          : "Local OCR could not parse this screenshot. Try Gemini Vision or Manual entry."
       );
     } finally {
       setExtractMode(null);
@@ -100,7 +88,7 @@ export function UploadWizard({ demoMode }: UploadWizardProps) {
       const res = await fetch("/api/extract", { method: "POST", body: fd });
       const data = await res.json();
       if (!res.ok) {
-        setError(data.error || "Gemini Vision failed. Try Read Locally (Zero AI) or Enter Manually.");
+        setError(data.error || "Gemini Vision failed. Try Read locally or Enter manually.");
         return;
       }
 
@@ -124,9 +112,7 @@ export function UploadWizard({ demoMode }: UploadWizardProps) {
     const parsedLog = await parseOptionalLogClientSide();
     setExtracted(buildManualTemplate(parsedLog));
     setLogSummary(parsedLog);
-    setMethodBadge(
-      parsedLog ? "Manual Entry (Pre-filled from .txt Log)" : "Manual Entry (Zero AI)"
-    );
+    setMethodBadge(parsedLog ? "Manual entry (pre-filled from .txt log)" : "Manual entry");
   }
 
   function updatePlayer(idx: number, patch: Partial<ExtractedPlayer>) {
@@ -173,7 +159,7 @@ export function UploadWizard({ demoMode }: UploadWizardProps) {
     if (!screenshotFile || !extracted) return;
     if (demoMode) {
       setError(
-        "Demo Preview Mode: Extraction worked! Connect your free Supabase project in .env.local or Vercel to save games permanently."
+        "Demo preview mode: Extraction worked. Connect your Supabase project in .env.local or Vercel to save games permanently."
       );
       return;
     }
@@ -216,39 +202,32 @@ export function UploadWizard({ demoMode }: UploadWizardProps) {
   const busy = extractMode !== null;
 
   return (
-    <div className="space-y-6">
-      {/* Step 1: File Upload */}
-      <section className="rounded-2xl border border-slate-800 bg-[#111827] p-6">
-        <div className="mb-4 flex items-center gap-2">
-          <span className="flex h-6 w-6 items-center justify-center rounded-full bg-orange-600 text-xs font-bold text-white">
-            1
-          </span>
-          <h2 className="text-lg font-semibold text-white">Select Game Files</h2>
-        </div>
+    <div className="space-y-8">
+      {/* Step 1: Select Game Files */}
+      <section className="rounded bg-panel p-6 space-y-5">
+        <h2 className="num m-0 text-[32px] leading-none text-ink">1. Select game files</h2>
 
         <div className="grid gap-5 md:grid-cols-2">
-          {/* Mandatory Screenshot */}
           <div>
             <label
               htmlFor="screenshot-input"
-              className="mb-2 block text-sm font-medium text-slate-200"
+              className="mb-2 block text-sm font-semibold text-ink"
             >
-              Standings &amp; VP Chart Screenshot <span className="text-orange-400">*</span>
+              Standings and VP chart screenshot (required)
             </label>
             <label
               htmlFor="screenshot-input"
-              className={`flex min-h-[160px] cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed p-5 text-center transition-colors ${
+              className={`flex min-h-[150px] cursor-pointer flex-col items-center justify-center rounded border-2 border-dashed p-5 text-center transition-colors ${
                 screenshotFile
-                  ? "border-emerald-500/50 bg-emerald-500/5"
-                  : "border-slate-700 bg-[#0c1220] hover:border-orange-500/60"
+                  ? "border-vp-greenery bg-oxide"
+                  : "border-line bg-oxide hover:border-accent"
               }`}
             >
-              <ImagePlus className="mb-2 h-7 w-7 text-orange-400" aria-hidden="true" />
-              <span className="text-sm font-medium text-slate-200">
-                {screenshotFile ? screenshotFile.name : "Click to upload PNG, JPG, or WEBP"}
+              <span className="text-base font-semibold text-ink">
+                {screenshotFile ? screenshotFile.name : "Choose PNG, JPG, or WEBP screenshot"}
               </span>
-              <span className="mt-1 text-xs text-slate-400">
-                Required · End-game breakdown screen from terraforming-mars.herokuapp.com
+              <span className="mt-1 text-sm text-muted">
+                End-game breakdown screen from terraforming-mars.herokuapp.com
               </span>
               <input
                 id="screenshot-input"
@@ -260,25 +239,23 @@ export function UploadWizard({ demoMode }: UploadWizardProps) {
             </label>
           </div>
 
-          {/* Optional Game Log */}
           <div>
-            <label htmlFor="log-input" className="mb-2 block text-sm font-medium text-slate-200">
-              Full Game Log (.txt) <span className="text-xs font-normal text-slate-400">(Optional)</span>
+            <label htmlFor="log-input" className="mb-2 block text-sm font-semibold text-ink">
+              Full game log .txt file (optional)
             </label>
             <label
               htmlFor="log-input"
-              className={`flex min-h-[160px] cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed p-5 text-center transition-colors ${
+              className={`flex min-h-[150px] cursor-pointer flex-col items-center justify-center rounded border-2 border-dashed p-5 text-center transition-colors ${
                 logFile
-                  ? "border-blue-500/50 bg-blue-500/5"
-                  : "border-slate-700 bg-[#0c1220] hover:border-blue-500/60"
+                  ? "border-vp-cards bg-oxide"
+                  : "border-line bg-oxide hover:border-accent"
               }`}
             >
-              <FileText className="mb-2 h-7 w-7 text-blue-400" aria-hidden="true" />
-              <span className="text-sm font-medium text-slate-200">
-                {logFile ? logFile.name : "Click to attach game log .txt file"}
+              <span className="text-base font-semibold text-ink">
+                {logFile ? logFile.name : "Attach .txt game log"}
               </span>
-              <span className="mt-1 text-xs text-slate-400">
-                100% deterministic parser · Auto-fills player names, corps, cards, milestones &amp; attacks
+              <span className="mt-1 text-sm text-muted">
+                Deterministic parser that verifies player names, corps, milestones, and greenery
               </span>
               <input
                 id="log-input"
@@ -292,12 +269,12 @@ export function UploadWizard({ demoMode }: UploadWizardProps) {
         </div>
 
         {screenshotPreview && (
-          <div className="mt-5 overflow-hidden rounded-xl border border-slate-800 bg-black/40 p-2">
+          <div className="overflow-hidden rounded border border-line bg-oxide p-2">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src={screenshotPreview}
               alt="Uploaded Terraforming Mars standings preview"
-              className="mx-auto max-h-72 rounded-lg object-contain"
+              className="mx-auto max-h-72 object-contain"
             />
           </div>
         )}
@@ -305,94 +282,67 @@ export function UploadWizard({ demoMode }: UploadWizardProps) {
         {error && (
           <div
             role="alert"
-            className="mt-4 flex items-start gap-2.5 rounded-lg border border-red-500/40 bg-red-500/10 p-3.5 text-sm text-red-200"
+            className="rounded border border-accent bg-oxide p-4 text-sm text-ink"
           >
-            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-red-400" aria-hidden="true" />
-            <span>{error}</span>
+            {error}
           </div>
         )}
 
-        <div className="mt-5 flex flex-wrap items-center gap-3">
-          <button
-            type="button"
-            disabled={!screenshotFile || busy}
-            onClick={handleLocalOcr}
-            className="inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-lg bg-orange-600 px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-orange-500 disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            {extractMode === "local" ? (
-              <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-            ) : (
-              <Cpu className="h-4 w-4" aria-hidden="true" />
-            )}
-            {extractMode === "local" ? progressText || "Running local OCR..." : "Read Locally (Zero AI)"}
-          </button>
+        <div className="flex flex-wrap items-center gap-3">
+          <HexButton disabled={!screenshotFile || busy} onClick={handleLocalOcr}>
+            {extractMode === "local"
+              ? progressText || "Running local OCR..."
+              : "Read locally (zero AI)"}
+          </HexButton>
 
           <button
             type="button"
             disabled={!screenshotFile || busy}
             onClick={handleGeminiExtract}
-            className="inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-lg border border-slate-700 bg-slate-800/80 px-4 py-2.5 text-sm font-medium text-slate-100 transition-colors hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-50"
+            className="inline-flex min-h-[44px] cursor-pointer items-center rounded border border-line bg-oxide px-4 py-2 text-sm font-semibold text-ink transition-colors hover:border-accent hover:text-accent disabled:cursor-not-allowed disabled:opacity-50"
           >
-            {extractMode === "gemini" ? (
-              <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-            ) : (
-              <Sparkles className="h-4 w-4 text-amber-400" aria-hidden="true" />
-            )}
-            {extractMode === "gemini" ? "Calling Gemini..." : "Use Gemini Vision (Reads VP Curve)"}
+            {extractMode === "gemini" ? "Calling Gemini..." : "Use Gemini Vision (reads VP curve)"}
           </button>
 
           <button
             type="button"
             disabled={!screenshotFile || busy}
             onClick={handleManualEntry}
-            className="inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-lg border border-slate-700 px-4 py-2.5 text-sm font-medium text-slate-300 transition-colors hover:bg-slate-800 hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
+            className="inline-flex min-h-[44px] cursor-pointer items-center rounded border border-line bg-oxide px-4 py-2 text-sm font-semibold text-ink-soft transition-colors hover:border-accent hover:text-ink disabled:cursor-not-allowed disabled:opacity-50"
           >
-            <Edit3 className="h-4 w-4" aria-hidden="true" />
-            Enter Manually
+            Enter manually
           </button>
         </div>
 
-        <p className="mt-2.5 text-xs text-slate-400">
-          <strong>Read Locally</strong> runs deterministic OCR right in your browser (no API quota or 503 errors). Attach the optional{" "}
-          <code className="text-slate-300">.txt</code> log to auto-verify player names &amp; corporations.
+        <p className="text-sm text-muted">
+          Read locally runs deterministic OCR in your browser with no API quota. Attach the
+          optional .txt log to verify player names, corporations, milestones, and greenery counts.
         </p>
       </section>
 
       {/* Step 2: Review & Edit Extracted Data */}
       {extracted && (
-        <section className="rounded-2xl border border-slate-800 bg-[#111827] p-6 space-y-5">
+        <section className="rounded bg-panel p-6 space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex flex-wrap items-center gap-2.5">
-              <span className="flex h-6 w-6 items-center justify-center rounded-full bg-emerald-600 text-xs font-bold text-white">
-                2
-              </span>
-              <h2 className="text-lg font-semibold text-white">Review &amp; Confirm</h2>
-              {methodBadge && (
-                <span className="rounded-full border border-slate-700 bg-slate-800/80 px-2.5 py-0.5 text-xs text-slate-300">
-                  {methodBadge}
-                </span>
-              )}
+            <div className="flex flex-wrap items-baseline gap-3">
+              <h2 className="num m-0 text-[32px] leading-none text-ink">2. Review and confirm</h2>
+              {methodBadge && <span className="text-sm text-muted">{methodBadge}</span>}
             </div>
             <button
               type="button"
               onClick={addEmptyPlayer}
-              className="inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-lg border border-slate-700 px-3 py-1.5 text-xs font-medium text-slate-200 hover:bg-slate-800"
+              className="inline-flex min-h-[44px] cursor-pointer items-center rounded border border-line bg-oxide px-4 py-2 text-sm font-semibold text-ink transition-colors hover:border-accent hover:text-accent"
             >
-              <Plus className="h-3.5 w-3.5" />
               Add player row
             </button>
           </div>
 
           {liveWarnings.length > 0 && (
-            <div
-              role="alert"
-              className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-4 text-sm text-amber-200"
-            >
-              <p className="font-semibold flex items-center gap-2">
-                <AlertTriangle className="h-4 w-4 text-amber-400" />
+            <div role="alert" className="rounded border border-vp-milestones bg-oxide p-4 text-sm text-ink">
+              <p className="font-semibold" style={{ color: "var(--vp-milestones)" }}>
                 Double-check these numbers:
               </p>
-              <ul className="mt-1.5 list-disc pl-5 space-y-0.5 text-xs">
+              <ul className="mt-1.5 list-disc space-y-0.5 pl-5 text-ink-soft">
                 {liveWarnings.map((w, i) => (
                   <li key={i}>{w}</li>
                 ))}
@@ -402,7 +352,7 @@ export function UploadWizard({ demoMode }: UploadWizardProps) {
 
           <div className="grid gap-4 sm:grid-cols-3">
             <div>
-              <label htmlFor="winner-input" className="mb-1 block text-xs font-medium text-slate-300">
+              <label htmlFor="winner-input" className="mb-1 block text-sm text-ink-soft">
                 Winner
               </label>
               <input
@@ -414,7 +364,7 @@ export function UploadWizard({ demoMode }: UploadWizardProps) {
               />
             </div>
             <div>
-              <label htmlFor="gens-input" className="mb-1 block text-xs font-medium text-slate-300">
+              <label htmlFor="gens-input" className="mb-1 block text-sm text-ink-soft">
                 Generations
               </label>
               <input
@@ -429,8 +379,8 @@ export function UploadWizard({ demoMode }: UploadWizardProps) {
               />
             </div>
             <div>
-              <label htmlFor="played-at" className="mb-1 block text-xs font-medium text-slate-300">
-                Date &amp; Time Played
+              <label htmlFor="played-at" className="mb-1 block text-sm text-ink-soft">
+                Date and time played
               </label>
               <input
                 id="played-at"
@@ -442,8 +392,8 @@ export function UploadWizard({ demoMode }: UploadWizardProps) {
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-800 bg-[#0c1220] px-4 py-3 text-xs">
-            <label className="inline-flex cursor-pointer items-center gap-2.5 text-slate-200">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded border border-line bg-oxide px-4 py-3 text-sm">
+            <label className="inline-flex min-h-[36px] cursor-pointer items-center gap-2.5 text-ink">
               <input
                 type="checkbox"
                 checked={Boolean(extracted.has_penalty_column)}
@@ -457,18 +407,23 @@ export function UploadWizard({ demoMode }: UploadWizardProps) {
                     ),
                   });
                 }}
-                className="h-4 w-4 rounded border-slate-600 bg-slate-900 text-orange-500"
+                className="h-4 w-4 accent-accent"
               />
-              <span className="font-medium">Game had Escape Velocity (Penalty column)</span>
+              <span className="font-semibold">Game had Escape Velocity (Penalty column)</span>
             </label>
-            <span className="text-slate-400">
+            <span className="text-muted">
               {extracted.has_penalty_column
-                ? "Penalty & time taken will be recorded in metrics."
+                ? "Penalty and time taken will be recorded in metrics."
                 : "No Penalty column — time taken is ignored in metrics for this game."}
             </span>
           </div>
 
-          <div className="table-wrapper" tabIndex={0} role="region" aria-label="Editable standings">
+          <div
+            className="table-wrapper border border-line"
+            tabIndex={0}
+            role="region"
+            aria-label="Editable standings"
+          >
             <table className="data-table">
               <thead>
                 <tr>
@@ -519,7 +474,7 @@ export function UploadWizard({ demoMode }: UploadWizardProps) {
                           type="text"
                           value={p.name}
                           onChange={(e) => updatePlayer(idx, { name: e.target.value })}
-                          className="w-28 rounded border border-slate-700 bg-[#0a101d] px-2 py-1 text-xs text-white"
+                          className="w-28 rounded border border-line bg-oxide px-2 py-1.5 text-sm text-ink"
                         />
                       </td>
                       <td>
@@ -528,7 +483,7 @@ export function UploadWizard({ demoMode }: UploadWizardProps) {
                           type="text"
                           value={p.corporation}
                           onChange={(e) => updatePlayer(idx, { corporation: e.target.value })}
-                          className="w-32 rounded border border-slate-700 bg-[#0a101d] px-2 py-1 text-xs text-white"
+                          className="w-36 rounded border border-line bg-oxide px-2 py-1.5 text-sm text-ink"
                         />
                       </td>
                       {numericCols.map((field) => (
@@ -540,10 +495,10 @@ export function UploadWizard({ demoMode }: UploadWizardProps) {
                             onChange={(e) =>
                               updatePlayer(idx, { [field]: Number(e.target.value) || 0 })
                             }
-                            className={`w-14 rounded border px-1.5 py-1 text-xs tabular-nums text-white ${
+                            className={`w-16 rounded border px-2 py-1.5 text-sm tabular-nums text-ink ${
                               field === "total" && mismatch
-                                ? "border-amber-500 bg-amber-950/40"
-                                : "border-slate-700 bg-[#0a101d]"
+                                ? "border-vp-milestones bg-oxide"
+                                : "border-line bg-oxide"
                             }`}
                           />
                         </td>
@@ -558,7 +513,7 @@ export function UploadWizard({ demoMode }: UploadWizardProps) {
                               megacredits: e.target.value === "" ? null : Number(e.target.value),
                             })
                           }
-                          className="w-14 rounded border border-slate-700 bg-[#0a101d] px-1.5 py-1 text-xs tabular-nums text-white"
+                          className="w-16 rounded border border-line bg-oxide px-2 py-1.5 text-sm tabular-nums text-ink"
                         />
                       </td>
                       <td>
@@ -571,7 +526,7 @@ export function UploadWizard({ demoMode }: UploadWizardProps) {
                               actions: e.target.value === "" ? null : Number(e.target.value),
                             })
                           }
-                          className="w-16 rounded border border-slate-700 bg-[#0a101d] px-1.5 py-1 text-xs tabular-nums text-white"
+                          className="w-16 rounded border border-line bg-oxide px-2 py-1.5 text-sm tabular-nums text-ink"
                         />
                       </td>
                       <td>
@@ -579,9 +534,9 @@ export function UploadWizard({ demoMode }: UploadWizardProps) {
                           type="button"
                           onClick={() => removePlayer(idx)}
                           aria-label={`Remove ${p.name}`}
-                          className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded text-slate-400 hover:bg-red-500/15 hover:text-red-400"
+                          className="inline-flex min-h-[44px] cursor-pointer items-center px-2 text-sm text-muted hover:text-accent"
                         >
-                          <Trash2 className="h-4 w-4" />
+                          Remove
                         </button>
                       </td>
                     </tr>
@@ -592,39 +547,37 @@ export function UploadWizard({ demoMode }: UploadWizardProps) {
           </div>
 
           {logSummary && (
-            <div className="rounded-xl border border-blue-500/30 bg-blue-500/10 p-4 text-sm text-blue-100">
-              <div className="flex items-center gap-2 font-semibold text-blue-200">
-                <CheckCircle2 className="h-4 w-4 text-blue-400" />
-                Game Log Parsed Successfully
+            <div className="rounded border border-vp-cards bg-oxide p-4 text-sm text-ink-soft">
+              <div className="flex flex-wrap items-center justify-between gap-2 font-semibold text-ink">
+                <span>Game log parsed successfully</span>
                 {logSummary.herokuGameId && (
-                  <span className="ml-auto rounded bg-blue-950/80 px-2 py-0.5 font-mono text-xs text-blue-300">
-                    ID: {logSummary.herokuGameId}
-                  </span>
+                  <span className="text-muted">Game ID {logSummary.herokuGameId}</span>
                 )}
               </div>
-              <p className="mt-1.5 text-xs text-blue-200/80">
-                Detected {logSummary.generations} generations · {logSummary.cardPlays.length} project
-                cards played · {logSummary.milestones.length} milestones · {logSummary.awards.length}{" "}
-                awards · {logSummary.attacks.length} take-that attacks.
+              <p className="mt-1">
+                Detected {logSummary.generations} generations, {logSummary.cardPlays.length}{" "}
+                project cards played, {logSummary.milestones.length} milestones,{" "}
+                {logSummary.awards.length} awards, and {logSummary.attacks.length} take-that
+                attacks.
               </p>
             </div>
           )}
 
           <div>
-            <label htmlFor="notes-input" className="mb-1 block text-xs font-medium text-slate-300">
-              Game Notes (optional)
+            <label htmlFor="notes-input" className="mb-1 block text-sm text-ink-soft">
+              Game notes (optional)
             </label>
             <input
               id="notes-input"
               type="text"
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
-              placeholder="e.g. Hellas map, Prelude + Colonies + Venus, WGT on"
+              placeholder="Hellas map, Prelude, Colonies, Venus"
               className="field-input"
             />
           </div>
 
-          <div className="flex flex-wrap items-center justify-end gap-3 pt-2">
+          <div className="flex flex-wrap items-center justify-end gap-4 pt-2">
             <button
               type="button"
               onClick={() => {
@@ -632,23 +585,13 @@ export function UploadWizard({ demoMode }: UploadWizardProps) {
                 setLogSummary(null);
                 setMethodBadge(null);
               }}
-              className="min-h-[44px] cursor-pointer rounded-lg border border-slate-700 px-4 py-2 text-sm font-medium text-slate-300 hover:bg-slate-800"
+              className="inline-flex min-h-[44px] cursor-pointer items-center rounded border border-line bg-oxide px-4 py-2 text-sm font-semibold text-ink-soft hover:text-ink"
             >
               Reset
             </button>
-            <button
-              type="button"
-              disabled={publishing}
-              onClick={handlePublish}
-              className="inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-lg bg-emerald-600 px-6 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-emerald-500 disabled:opacity-60"
-            >
-              {publishing ? (
-                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-              ) : (
-                <UploadCloud className="h-4 w-4" aria-hidden="true" />
-              )}
-              {publishing ? "Publishing..." : "Publish to Mars Ledger"}
-            </button>
+            <HexButton disabled={publishing} onClick={handlePublish}>
+              {publishing ? "Publishing..." : "Publish game"}
+            </HexButton>
           </div>
         </section>
       )}

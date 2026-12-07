@@ -1,4 +1,3 @@
-import { Building2 } from "lucide-react";
 import { computeCorpStats } from "@/lib/analytics";
 import { fetchAllGames } from "@/lib/data";
 
@@ -9,26 +8,23 @@ export default async function CorporationsPage() {
   const corps = computeCorpStats(games);
 
   return (
-    <div className="space-y-6">
+    <div className="mx-auto max-w-[1360px] space-y-8 px-5 py-8 sm:px-14 sm:py-10">
       <div>
-        <h1 className="flex items-center gap-2.5 text-2xl sm:text-3xl font-bold tracking-tight text-white">
-          <Building2 className="h-7 w-7 text-orange-400" aria-hidden="true" />
-          Corporation Meta
-        </h1>
-        <p className="mt-1 text-sm text-slate-400">
+        <h1 className="num m-0 text-[52px] leading-[0.95] text-ink">Corporations</h1>
+        <p className="mt-2 text-base text-ink-soft">
           Pick frequency, win rates, and average scores across all recorded Terraforming Mars
           corporations.
         </p>
       </div>
 
       <div className="table-wrapper" tabIndex={0} role="region" aria-label="Corporation statistics">
-        <table className="data-table">
+        <table className="data-table min-w-[600px]">
           <thead>
             <tr>
               <th>Corporation</th>
               <th>Games</th>
               <th>Wins</th>
-              <th>Win %</th>
+              <th>Win rate</th>
               <th>Avg VP</th>
               <th>Best VP</th>
             </tr>
@@ -37,13 +33,11 @@ export default async function CorporationsPage() {
             {corps.map((c) => (
               <tr key={c.corporation}>
                 <th scope="row">{c.corporation}</th>
-                <td className="font-mono tabular-nums text-slate-300">{c.games}</td>
-                <td className="font-mono tabular-nums text-emerald-400">{c.wins}</td>
-                <td className="font-mono tabular-nums text-slate-200">
-                  {Math.round(c.winRate * 100)}%
-                </td>
-                <td className="font-mono tabular-nums text-orange-300">{c.avgScore.toFixed(1)}</td>
-                <td className="font-mono tabular-nums text-slate-300">{c.bestScore}</td>
+                <td className="tabular-nums text-ink">{c.games}</td>
+                <td className="tabular-nums text-ink">{c.wins}</td>
+                <td className="tabular-nums text-ink">{Math.round(c.winRate * 100)}%</td>
+                <td className="tabular-nums font-semibold text-accent">{c.avgScore.toFixed(1)}</td>
+                <td className="num text-[24px] leading-none text-ink">{c.bestScore}</td>
               </tr>
             ))}
           </tbody>

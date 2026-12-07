@@ -1,8 +1,8 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { GitMerge, Loader2 } from "lucide-react";
 import { useState } from "react";
+import { HexButton } from "@/components/HexButton";
 import type { PlayerAliasRow } from "@/lib/types";
 
 export function AliasManager({
@@ -43,15 +43,13 @@ export function AliasManager({
   }
 
   return (
-    <section className="rounded-xl border border-slate-800 bg-[#111827] p-5 space-y-4">
+    <section className="space-y-4 rounded bg-panel p-6">
       <div>
-        <h2 className="flex items-center gap-2 text-lg font-semibold text-white">
-          <GitMerge className="h-5 w-5 text-blue-400" aria-hidden="true" />
-          Player Aliases
-        </h2>
-        <p className="mt-0.5 text-xs text-slate-400">
-          Combine alternate names used on herokuapp (for example, <code className="text-slate-200">yb</code> →{" "}
-          <code className="text-slate-200">Yeongbok</code>) so stats stay unified.
+        <h2 className="num m-0 text-[36px] leading-none text-ink">Player aliases</h2>
+        <p className="mt-1 text-sm text-muted">
+          Combine alternate names used on herokuapp (for example, <code className="text-ink">yb</code>{" "}
+          to <code className="text-ink">Yeongbok</code>) so stats stay unified. Case-only
+          differences are merged automatically.
         </p>
       </div>
 
@@ -60,20 +58,20 @@ export function AliasManager({
           {aliases.map((a) => (
             <span
               key={a.alias}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-[#0d1424] px-3 py-1 text-xs text-slate-200"
+              className="inline-flex items-center gap-2 rounded border border-line bg-oxide px-3 py-1.5 text-sm text-ink"
             >
-              <code className="text-slate-400">{a.alias}</code>
-              <span className="text-orange-400">→</span>
-              <strong>{a.canonical_name}</strong>
+              <span className="text-muted">{a.alias}</span>
+              <span className="text-accent">→</span>
+              <strong className="font-semibold">{a.canonical_name}</strong>
             </span>
           ))}
         </div>
       )}
 
       {canEdit ? (
-        <form onSubmit={handleAdd} className="flex flex-wrap items-end gap-3">
+        <form onSubmit={handleAdd} className="flex flex-wrap items-end gap-4 pt-2">
           <div>
-            <label htmlFor="alias-in" className="mb-1 block text-xs text-slate-400">
+            <label htmlFor="alias-in" className="mb-1 block text-sm text-ink-soft">
               Alias name
             </label>
             <input
@@ -82,12 +80,12 @@ export function AliasManager({
               required
               value={alias}
               onChange={(e) => setAlias(e.target.value)}
-              placeholder="e.g. yb"
-              className="field-input w-40"
+              placeholder="yb"
+              className="field-input w-44"
             />
           </div>
           <div>
-            <label htmlFor="canonical-in" className="mb-1 block text-xs text-slate-400">
+            <label htmlFor="canonical-in" className="mb-1 block text-sm text-ink-soft">
               Main player name
             </label>
             <input
@@ -96,22 +94,17 @@ export function AliasManager({
               required
               value={canonicalName}
               onChange={(e) => setCanonicalName(e.target.value)}
-              placeholder="e.g. Yeongbok"
-              className="field-input w-44"
+              placeholder="Yeongbok"
+              className="field-input w-48"
             />
           </div>
-          <button
-            type="submit"
-            disabled={saving}
-            className="inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-lg bg-slate-800 px-4 py-2 text-sm font-medium text-white hover:bg-slate-700 disabled:opacity-60"
-          >
-            {saving && <Loader2 className="h-4 w-4 animate-spin" />}
-            Merge alias
-          </button>
-          {message && <p className="w-full text-xs text-emerald-300">{message}</p>}
+          <HexButton type="submit" disabled={saving}>
+            {saving ? "Merging..." : "Merge alias"}
+          </HexButton>
+          {message && <p className="w-full text-sm text-ink-soft">{message}</p>}
         </form>
       ) : (
-        <p className="text-xs text-slate-500">
+        <p className="text-sm text-muted">
           Sign in with a verified account to add or update player aliases.
         </p>
       )}

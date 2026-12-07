@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, Trophy } from "lucide-react";
 import { PlayerTrendChart } from "@/components/Charts";
-import { HexStatTile } from "@/components/HexTile";
+import { HexBadge } from "@/components/HexBadge";
+import { HexClusterChart } from "@/components/HexClusterChart";
 import { computeCorpStats, computeLeaderboard } from "@/lib/analytics";
 import { fetchAllGames } from "@/lib/data";
 import { formatSeconds } from "@/lib/extractor";
@@ -43,104 +43,133 @@ export default async function PlayerProfilePage({
   });
 
   const corps = computeCorpStats(games, entry.name);
+  const latestCorp =
+    playerGames[playerGames.length - 1]?.players.find(
+      (p) => p.player_name.toLowerCase() === entry.name.toLowerCase()
+    )?.corporation || "";
 
   return (
-    <div className="space-y-8">
+    <div className="mx-auto max-w-[1360px] space-y-10 px-5 py-8 sm:px-14 sm:py-10">
       <div>
         <Link
           href="/players"
-          className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-400 hover:text-orange-400"
+          className="inline-flex min-h-[44px] items-center text-sm font-semibold text-muted transition-colors hover:text-accent"
         >
-          <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-          Back to Players
+          Back to players
         </Link>
-        <div className="mt-2 flex flex-wrap items-baseline gap-4">
-          <h1 className="text-3xl font-bold text-white">{entry.name}</h1>
-          <span className="rounded-lg bg-amber-500/15 px-3 py-1 font-mono text-sm font-semibold text-amber-300">
-            Elo {entry.elo}
+        <div className="mt-1 flex flex-wrap items-baseline gap-4">
+          <h1 className="num m-0 text-[52px] leading-[0.95] text-ink sm:text-[64px]">
+            {entry.name}
+          </h1>
+          <span className="num text-[32px] leading-none text-accent">
+            {entry.elo} Elo
           </span>
+          {entry.games < 3 && <span className="text-sm text-muted">provisional</span>}
         </div>
       </div>
 
-      <section className="flex flex-wrap items-center justify-center gap-4 lg:justify-between py-1">
-        <HexStatTile
-          size="sm"
-          tone="gold"
-          label="Record"
-          value={`${entry.wins}W–${entry.games - entry.wins}L`}
-          sublabel={`${Math.round(entry.winRate * 100)}% win rate`}
-        />
-        <HexStatTile
-          size="sm"
-          tone="mars"
-          label="Avg Score"
-          value={entry.avgScore.toFixed(1)}
-          sublabel={`Best: ${entry.bestScore} VP`}
-        />
-        <HexStatTile
-          size="sm"
-          tone="greenery"
-          label="Avg Place"
-          value={entry.avgPlacement.toFixed(2)}
-          sublabel={`${entry.games} games`}
-        />
-        <HexStatTile
-          size="sm"
-          tone="ocean"
-          label="Avg TR / Cards"
-          value={`${entry.avgTr.toFixed(0)}/${entry.avgCards.toFixed(0)}`}
-          sublabel="VP per game"
-        />
-        <HexStatTile
-          size="sm"
-          tone="city"
-          label="Avg Time"
-          value={formatSeconds(entry.avgTimeSeconds)}
-          sublabel="Timed games"
-        />
+      {/* Inline stats without boxes */}
+      <section className="flex flex-wrap gap-x-12 gap-y-5">
+        <div>
+          <div className="num text-[44px] leading-none text-ink">
+            {entry.wins}W – {entry.games - entry.wins}L
+          </div>
+          <div className="text-muted">{Math.round(entry.winRate * 100)}% win rate</div>
+        </div>
+        <div>
+          <div className="num text-[44px] leading-none text-ink">{entry.avgScore.toFixed(1)}</div>
+          <div className="text-muted">average VP (best {entry.bestScore})</div>
+        </div>
+        <div>
+          <div className="num text-[44px] leading-none text-ink">
+            {entry.avgPlacement.toFixed(2)}
+          </div>
+          <div className="text-muted">average place</div>
+        </div>
+        <div>
+          <div className="num text-[44px] leading-none text-ink">
+            {formatSeconds(entry.avgTimeSeconds)}
+          </div>
+          <div className="text-muted">average timed duration</div>
+        </div>
       </section>
 
+      {/* Average VP Hex Cluster + Score Trend */}
       <div className="grid gap-6 lg:grid-cols-12">
-        <section className="lg:col-span-7 rounded-xl border border-slate-800 bg-[#111827] p-5">
-          <h2 className="text-lg font-semibold text-white mb-3">Score Trend</h2>
-          <PlayerTrendChart points={trendPoints} />
+        <section className="rounded bg-panel p-6 lg:col-span-5">
+          <h2 className="num m-0 mb-4 text-[32px] leading-none text-ink">Average VP cluster</h2>
+          <HexClusterChart
+            players={[
+              {
+                name: entry.name,
+                corporation: latestCorp,
+                totalVp: Number(entry.avgScore.toFixed(1)),
+                vp: {
+                  tr: entry.avgTr,
+                  milestones: entry.avgMilestones,
+                  awards: entry.avgAwards,
+                  greenery: entry.avgGreenery,
+                  city: entry.avgCity,
+                  cards: entry.avgCards,
+                },
+              },
+            ]}
+            showLegend
+          />
         </section>
 
-        <section className="lg:col-span-5 rounded-xl border border-slate-800 bg-[#111827] p-5">
-          <h2 className="text-lg font-semibold text-white mb-3">Corporations Played</h2>
-          <div className="space-y-2">
-            {corps.map((c) => (
-              <div
-                key={c.corporation}
-                className="flex items-center justify-between rounded-lg border border-slate-800 bg-[#0d1424] px-3.5 py-2.5 text-sm"
-              >
-                <div>
-                  <p className="font-medium text-white">{c.corporation}</p>
-                  <p className="text-xs text-slate-400">
-                    {c.games}G · {c.wins}W ({Math.round(c.winRate * 100)}%)
-                  </p>
-                </div>
-                <span className="font-mono text-sm font-semibold text-orange-300 tabular-nums">
-                  {c.avgScore.toFixed(1)} avg
-                </span>
-              </div>
-            ))}
-          </div>
+        <section className="rounded bg-panel p-6 lg:col-span-7">
+          <h2 className="num m-0 mb-4 text-[32px] leading-none text-ink">Score trend</h2>
+          <PlayerTrendChart points={trendPoints} />
         </section>
       </div>
 
-      <section className="space-y-3">
-        <h2 className="text-lg font-semibold text-white">Game History</h2>
+      {/* Corporations Played */}
+      <section className="space-y-4">
+        <h2 className="num m-0 text-[36px] leading-none text-ink">Corporations played</h2>
+        <div className="table-wrapper" tabIndex={0} role="region" aria-label="Player corporations">
+          <table className="data-table min-w-[560px]">
+            <thead>
+              <tr>
+                <th>Corporation</th>
+                <th>Games</th>
+                <th>Wins</th>
+                <th>Win rate</th>
+                <th>Avg VP</th>
+                <th>Best</th>
+              </tr>
+            </thead>
+            <tbody>
+              {corps.map((c) => (
+                <tr key={c.corporation}>
+                  <th scope="row">{c.corporation}</th>
+                  <td className="tabular-nums">{c.games}</td>
+                  <td className="tabular-nums">{c.wins}</td>
+                  <td className="tabular-nums">{Math.round(c.winRate * 100)}%</td>
+                  <td className="tabular-nums">{c.avgScore.toFixed(1)}</td>
+                  <td className="num text-[22px]">{c.bestScore}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      {/* Game History */}
+      <section className="space-y-4">
+        <h2 className="num m-0 text-[36px] leading-none text-ink">Game history</h2>
         <div className="table-wrapper" tabIndex={0} role="region" aria-label="Player game history">
-          <table className="data-table">
+          <table className="data-table min-w-[720px]">
             <thead>
               <tr>
                 <th>Date</th>
                 <th>Place</th>
                 <th>Corporation</th>
                 <th>TR</th>
-                <th>M+A</th>
-                <th>Board</th>
+                <th>Milestones</th>
+                <th>Awards</th>
+                <th>Greenery</th>
+                <th>City</th>
                 <th>Cards</th>
                 <th>Total</th>
                 <th>Report</th>
@@ -153,32 +182,48 @@ export default async function PlayerProfilePage({
                 )!;
                 return (
                   <tr key={g.id}>
-                    <td className="font-mono text-xs text-slate-400">{g.played_at.slice(0, 10)}</td>
-                    <th scope="row">
-                      <span
-                        className={`inline-flex items-center gap-1 font-mono ${
-                          row.placement === 1 ? "text-amber-300" : "text-slate-300"
-                        }`}
-                      >
-                        {row.placement === 1 && <Trophy className="h-3.5 w-3.5" />}#{row.placement}
-                      </span>
-                    </th>
-                    <td className="text-slate-200">{row.corporation || "—"}</td>
-                    <td className="font-mono tabular-nums text-orange-300">{row.tr}</td>
-                    <td className="font-mono tabular-nums text-amber-300">
-                      {row.milestones + row.awards}
+                    <td className="tabular-nums text-muted">{g.played_at.slice(0, 10)}</td>
+                    <td>
+                      <HexBadge rank={row.placement} />
                     </td>
-                    <td className="font-mono tabular-nums text-emerald-300">
-                      {row.greenery + row.city}
+                    <td className="text-ink-soft">{row.corporation || "—"}</td>
+                    <td className="tabular-nums font-semibold" style={{ color: "var(--vp-tr)" }}>
+                      {row.tr}
                     </td>
-                    <td className="font-mono tabular-nums text-blue-300">{row.cards}</td>
-                    <td className="font-mono font-bold text-white tabular-nums">{row.total}</td>
+                    <td
+                      className="tabular-nums font-semibold"
+                      style={{ color: "var(--vp-milestones)" }}
+                    >
+                      {row.milestones}
+                    </td>
+                    <td
+                      className="tabular-nums font-semibold"
+                      style={{ color: "var(--vp-awards)" }}
+                    >
+                      {row.awards}
+                    </td>
+                    <td
+                      className="tabular-nums font-semibold"
+                      style={{ color: "var(--vp-greenery)" }}
+                    >
+                      {row.greenery}
+                    </td>
+                    <td className="tabular-nums font-semibold" style={{ color: "var(--vp-city)" }}>
+                      {row.city}
+                    </td>
+                    <td
+                      className="tabular-nums font-semibold"
+                      style={{ color: "var(--vp-cards)" }}
+                    >
+                      {row.cards}
+                    </td>
+                    <td className="num text-[24px] leading-none text-ink">{row.total}</td>
                     <td>
                       <Link
                         href={`/games/${g.id}`}
-                        className="text-xs font-semibold text-orange-400 hover:text-orange-300"
+                        className="inline-flex min-h-[44px] items-center font-semibold text-accent transition-colors hover:text-ink"
                       >
-                        View →
+                        Inspect game
                       </Link>
                     </td>
                   </tr>

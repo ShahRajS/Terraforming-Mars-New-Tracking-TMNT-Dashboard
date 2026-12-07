@@ -12,18 +12,16 @@ export default async function PlayersPage() {
   const playerNames = leaderboard.map((p) => p.name);
 
   return (
-    <div className="space-y-8">
+    <div className="mx-auto max-w-[1360px] space-y-10 px-5 py-8 sm:px-14 sm:py-10">
       <div>
-        <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-white">
-          Players &amp; Rivalries
-        </h1>
-        <p className="mt-1 text-sm text-slate-400">
-          Click any player to view their score trend, corporation history, and VP profile.
+        <h1 className="num m-0 text-[52px] leading-[0.95] text-ink">Players</h1>
+        <p className="mt-2 text-base text-ink-soft">
+          Select any player to view their score trend, corporation history, and hex VP breakdown.
         </p>
       </div>
 
-      <section className="space-y-3">
-        <h2 id="leaderboard-heading" className="text-lg font-semibold text-white">
+      <section className="space-y-4">
+        <h2 id="leaderboard-heading" className="num m-0 text-[36px] leading-none text-ink">
           Rankings
         </h2>
         <LeaderboardTable entries={leaderboard} />

@@ -1,7 +1,6 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { Loader2, Trash2 } from "lucide-react";
 import { useState } from "react";
 
 export function DeleteGameButton({ gameId }: { gameId: string }) {
@@ -27,9 +26,8 @@ export function DeleteGameButton({ gameId }: { gameId: string }) {
       <button
         type="button"
         onClick={() => setConfirming(true)}
-        className="inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-lg border border-red-500/40 bg-red-500/10 px-3 py-1.5 text-xs font-medium text-red-300 hover:bg-red-500/20"
+        className="inline-flex min-h-[44px] cursor-pointer items-center rounded border border-accent bg-panel px-4 py-2 text-sm font-semibold text-accent transition-colors hover:bg-accent hover:text-oxide"
       >
-        <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
         Delete game
       </button>
     );
@@ -41,15 +39,14 @@ export function DeleteGameButton({ gameId }: { gameId: string }) {
         type="button"
         disabled={deleting}
         onClick={handleDelete}
-        className="inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-lg bg-red-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-red-500 disabled:opacity-60"
+        className="inline-flex min-h-[44px] cursor-pointer items-center rounded bg-accent px-4 py-2 text-sm font-semibold text-oxide disabled:opacity-60"
       >
-        {deleting && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-        Confirm delete
+        {deleting ? "Deleting..." : "Confirm delete"}
       </button>
       <button
         type="button"
         onClick={() => setConfirming(false)}
-        className="min-h-[38px] cursor-pointer rounded-lg border border-slate-700 px-3 py-1.5 text-xs text-slate-300 hover:bg-slate-800"
+        className="inline-flex min-h-[44px] cursor-pointer items-center rounded border border-line bg-panel px-4 py-2 text-sm text-ink-soft hover:text-ink"
       >
         Cancel
       </button>

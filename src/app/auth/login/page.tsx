@@ -2,8 +2,8 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { AlertCircle, CheckCircle2, Eye, EyeOff, Loader2, LogIn } from "lucide-react";
 import { Suspense, useState } from "react";
+import { HexButton } from "@/components/HexButton";
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
 
 function LoginForm() {
@@ -86,30 +86,27 @@ function LoginForm() {
   }
 
   return (
-    <div className="mx-auto max-w-md py-6">
-      <div className="rounded-2xl border border-slate-800 bg-[#111827] p-6 sm:p-8 shadow-xl shadow-black/30">
+    <div className="mx-auto max-w-md px-5 py-12">
+      <div className="rounded bg-panel p-6 sm:p-8">
         <div className="mb-6">
-          <h1 className="text-2xl font-bold tracking-tight text-white">Sign in</h1>
-          <p className="mt-1.5 text-sm text-slate-400">
-            Access game uploads, screenshot extraction, and alias management.
+          <h1 className="num m-0 text-[44px] leading-none text-ink">Sign in</h1>
+          <p className="mt-2 text-sm text-ink-soft">
+            Access game uploads, screenshot extraction, and player alias management.
           </p>
         </div>
 
         {error && (
           <div
             role="alert"
-            className="mb-5 space-y-2 rounded-lg border border-red-500/40 bg-red-500/10 p-3.5 text-sm text-red-200"
+            className="mb-5 space-y-2 rounded border border-accent bg-oxide p-3.5 text-sm text-ink"
           >
-            <div className="flex items-start gap-2.5">
-              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-400" aria-hidden="true" />
-              <span>{error}</span>
-            </div>
+            <p>{error}</p>
             {unverifiedEmail && (
               <button
                 type="button"
                 disabled={resending}
                 onClick={handleResendVerification}
-                className="ml-6 inline-flex cursor-pointer items-center gap-1.5 text-xs font-semibold text-orange-300 underline hover:text-orange-200"
+                className="cursor-pointer text-sm font-semibold text-accent underline hover:text-ink"
               >
                 {resending ? "Sending..." : "Resend verification email"}
               </button>
@@ -120,16 +117,15 @@ function LoginForm() {
         {resentNotice && (
           <div
             role="status"
-            className="mb-5 flex items-center gap-2 rounded-lg border border-emerald-500/40 bg-emerald-500/10 p-3.5 text-sm text-emerald-200"
+            className="mb-5 rounded border border-vp-greenery bg-oxide p-3.5 text-sm text-ink"
           >
-            <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400" aria-hidden="true" />
-            <span>Verification email sent. Check your inbox and spam folder.</span>
+            Verification email sent. Check your inbox and spam folder.
           </div>
         )}
 
         <form onSubmit={handleSubmit} className="space-y-5">
           <div>
-            <label htmlFor="email" className="mb-1.5 block text-sm font-medium text-slate-200">
+            <label htmlFor="email" className="mb-1.5 block text-sm font-semibold text-ink">
               Email address
             </label>
             <input
@@ -145,56 +141,43 @@ function LoginForm() {
               placeholder="you@example.com"
               className="field-input"
             />
-            <div className="field-error">
-              <AlertCircle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              <span>Enter a valid email address.</span>
-            </div>
+            <div className="field-error">Enter a valid email address.</div>
           </div>
 
           <div>
-            <label htmlFor="password" className="mb-1.5 block text-sm font-medium text-slate-200">
-              Password
-            </label>
-            <div className="relative">
-              <input
-                id="password"
-                name="password"
-                type={showPassword ? "text" : "password"}
-                autoComplete="current-password"
-                enterKeyHint="done"
-                required
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                className="field-input pr-12"
-              />
+            <div className="mb-1.5 flex items-center justify-between">
+              <label htmlFor="password" className="text-sm font-semibold text-ink">
+                Password
+              </label>
               <button
                 type="button"
                 onClick={() => setShowPassword((s) => !s)}
-                aria-label={showPassword ? "Hide password" : "Show password"}
-                className="absolute right-1.5 top-1/2 -translate-y-1/2 inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-md text-slate-400 hover:bg-slate-800 hover:text-slate-200"
+                className="cursor-pointer text-xs font-semibold text-muted hover:text-accent"
               >
-                {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                {showPassword ? "Hide password" : "Show password"}
               </button>
             </div>
+            <input
+              id="password"
+              name="password"
+              type={showPassword ? "text" : "password"}
+              autoComplete="current-password"
+              enterKeyHint="done"
+              required
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              className="field-input"
+            />
           </div>
 
-          <button
-            type="submit"
-            disabled={loading}
-            className="flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 rounded-lg bg-orange-600 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-orange-500 disabled:cursor-not-allowed disabled:opacity-60"
-          >
-            {loading ? (
-              <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-            ) : (
-              <LogIn className="h-4 w-4" aria-hidden="true" />
-            )}
+          <HexButton type="submit" disabled={loading} className="w-full [&>.hex-btn-fill]:w-full">
             {loading ? "Signing in..." : "Sign in"}
-          </button>
+          </HexButton>
         </form>
 
-        <p className="mt-6 text-center text-sm text-slate-400">
+        <p className="mt-6 text-center text-sm text-muted">
           Need an account?{" "}
-          <Link href="/auth/signup" className="font-medium text-orange-400 hover:text-orange-300">
+          <Link href="/auth/signup" className="font-semibold text-accent hover:text-ink">
             Create one
           </Link>
         </p>
@@ -205,7 +188,7 @@ function LoginForm() {
 
 export default function LoginPage() {
   return (
-    <Suspense fallback={<div className="py-12 text-center text-sm text-slate-400">Loading...</div>}>
+    <Suspense fallback={<div className="py-12 text-center text-sm text-muted">Loading...</div>}>
       <LoginForm />
     </Suspense>
   );
