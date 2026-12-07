@@ -17,6 +17,12 @@ import {
   validateExtractedGame,
 } from "@/lib/extractor";
 import { parseGameLog } from "@/lib/log-parser";
+import {
+  buildManualTemplate,
+  enrichWithGameLog,
+  parseHeaderText,
+  parseOcrRowNumbers,
+} from "@/lib/local-ocr";
 
 describe("screenshot extractor validation", () => {
   it("validates sample game 1 and computes placements", () => {
@@ -200,5 +206,76 @@ describe("analytics engine", () => {
     expect(rajEntries).toHaveLength(1);
     expect(rajEntries[0].name).toBe("Raj");
     expect(rajEntries[0].games).toBe(2);
+  });
+});
+
+describe("deterministic local OCR helpers", () => {
+  it("parses standard and escape-velocity numeric rows accurately", () => {
+    const row1 = parseOcrRowNumbers("59 5 7 15 15 23 124 80 25:49 153");
+    expect(row1).toEqual({
+      tr: 59,
+      milestones: 5,
+      awards: 7,
+      greenery: 15,
+      city: 15,
+      cards: 23,
+      escape_penalty: 0,
+      total: 124,
+      megacredits: 80,
+      time_seconds: 25 * 60 + 49,
+      actions: 153,
+    });
+
+    const row2 = parseOcrRowNumbers("36 5 12 4 7 45 0 109 78 29:24 163");
+    expect(row2.escape_penalty).toBe(0);
+    expect(row2.total).toBe(109);
+    expect(row2.megacredits).toBe(78);
+    expect(row2.actions).toBe(163);
+  });
+
+  it("parses header banner and enriches noisy OCR names using the .txt log", () => {
+    const hdr = parseHeaderText("Yeongbok won!\nVictory point breakdown after 11 generations");
+    expect(hdr).toEqual({ winner: "Yeongbok", generations: 11 });
+
+    const raw = fs.readFileSync(
+      path.join(process.cwd(), "sample-data", "sample_game_log.txt"),
+      "utf8"
+    );
+    const log = parseGameLog(raw);
+
+    const template = buildManualTemplate(log);
+    expect(template.generations).toBe(10);
+    expect(template.players.map((p) => p.corporation)).toEqual(
+      expect.arrayContaining(["Curiosity II", "Ecoline", "Polaris"])
+    );
+
+    const enriched = enrichWithGameLog(
+      {
+        winner: "Yeongb0k",
+        generations: 9,
+        players: [
+          {
+            name: "Yeongb0k",
+            corporation: "Eco1ine",
+            tr: 49,
+            milestones: 10,
+            awards: 9,
+            greenery: 12,
+            city: 14,
+            cards: 24,
+            escape_penalty: 0,
+            total: 118,
+            megacredits: 52,
+            time_seconds: null,
+            actions: null,
+            vp_by_generation: [],
+          },
+        ],
+      },
+      log
+    );
+    expect(enriched.generations).toBe(10);
+    expect(enriched.players[0].name).toBe("Yeongbok");
+    expect(enriched.players[0].corporation).toBe("Ecoline");
   });
 });

@@ -61,7 +61,7 @@ export async function POST(request: Request) {
     const buffer = Buffer.from(arrayBuffer);
     const imageHash = crypto.createHash("sha256").update(buffer).digest("hex");
 
-    const extracted = await extractGameFromScreenshot(
+    const { game: extracted, modelUsed } = await extractGameFromScreenshot(
       buffer,
       screenshot.type || "image/png"
     );
@@ -84,6 +84,7 @@ export async function POST(request: Request) {
       warnings,
       imageHash,
       logSummary,
+      modelUsed,
     });
   } catch (err) {
     if (err instanceof NotAResultScreenshotError) {

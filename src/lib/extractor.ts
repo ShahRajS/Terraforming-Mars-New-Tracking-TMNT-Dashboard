@@ -160,40 +160,82 @@ export function parseExtractionPayload(raw: Record<string, unknown>): ExtractedG
   };
 }
 
+const DEFAULT_MODEL_CHAIN = [
+  "gemini-3.8-flash",
+  "gemini-2.5-flash",
+  "gemini-2.5-flash-lite",
+  "gemini-2.0-flash",
+];
+
+function isRetryableGeminiError(err: unknown): boolean {
+  const msg = err instanceof Error ? err.message : String(err);
+  return (
+    msg.includes("503") ||
+    msg.includes("UNAVAILABLE") ||
+    msg.includes("429") ||
+    msg.includes("RESOURCE_EXHAUSTED") ||
+    msg.includes("404") ||
+    msg.includes("NOT_FOUND") ||
+    msg.includes("high demand")
+  );
+}
+
 export async function extractGameFromScreenshot(
   imageBuffer: Buffer,
   mimeType: string
-): Promise<ExtractedGame> {
+): Promise<{ game: ExtractedGame; modelUsed: string }> {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {
     throw new Error("GEMINI_API_KEY is not configured on the server.");
   }
 
   const ai = new GoogleGenAI({ apiKey });
-  const model = process.env.GEMINI_MODEL || "gemini-2.5-flash";
+  const envModel = process.env.GEMINI_MODEL?.trim();
+  const modelsToTry = envModel
+    ? [envModel, ...DEFAULT_MODEL_CHAIN.filter((m) => m !== envModel)]
+    : DEFAULT_MODEL_CHAIN;
 
-  const response = await ai.models.generateContent({
-    model,
-    contents: [
-      {
-        inlineData: {
-          data: imageBuffer.toString("base64"),
-          mimeType,
-        },
-      },
-      EXTRACTION_PROMPT,
-    ],
-    config: {
-      responseMimeType: "application/json",
-      temperature: 0,
-    },
-  });
+  let lastError: unknown = null;
 
-  const text = response.text;
-  if (!text) {
-    throw new Error("Gemini returned an empty response.");
+  for (const model of modelsToTry) {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        const response = await ai.models.generateContent({
+          model,
+          contents: [
+            {
+              inlineData: {
+                data: imageBuffer.toString("base64"),
+                mimeType,
+              },
+            },
+            EXTRACTION_PROMPT,
+          ],
+          config: {
+            responseMimeType: "application/json",
+            temperature: 0,
+          },
+        });
+
+        const text = response.text;
+        if (!text) {
+          throw new Error(`Model ${model} returned an empty response.`);
+        }
+
+        const parsed = JSON.parse(text) as Record<string, unknown>;
+        return { game: parseExtractionPayload(parsed), modelUsed: model };
+      } catch (err) {
+        lastError = err;
+        if (err instanceof NotAResultScreenshotError) throw err;
+        if (!isRetryableGeminiError(err)) throw err;
+        if (attempt === 0) {
+          await new Promise((r) => setTimeout(r, 700));
+        }
+      }
+    }
   }
 
-  const parsed = JSON.parse(text) as Record<string, unknown>;
-  return parseExtractionPayload(parsed);
+  throw lastError instanceof Error
+    ? lastError
+    : new Error("All Gemini models are currently unavailable. Use Local OCR or Manual Entry instead.");
 }

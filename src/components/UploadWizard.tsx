@@ -4,6 +4,8 @@ import { useRouter } from "next/navigation";
 import {
   AlertTriangle,
   CheckCircle2,
+  Cpu,
+  Edit3,
   FileText,
   ImagePlus,
   Loader2,
@@ -14,6 +16,8 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 import { computeComponentSum, validateExtractedGame } from "@/lib/extractor";
+import { buildManualTemplate, extractGameLocallyInBrowser } from "@/lib/local-ocr";
+import { parseGameLog } from "@/lib/log-parser";
 import type { ExtractedGame, ExtractedPlayer, ParsedGameLog } from "@/lib/types";
 
 interface UploadWizardProps {
@@ -26,7 +30,9 @@ export function UploadWizard({ demoMode }: UploadWizardProps) {
   const [screenshotPreview, setScreenshotPreview] = useState<string | null>(null);
   const [logFile, setLogFile] = useState<File | null>(null);
 
-  const [extracting, setExtracting] = useState(false);
+  const [extractMode, setExtractMode] = useState<"local" | "gemini" | null>(null);
+  const [progressText, setProgressText] = useState<string | null>(null);
+  const [methodBadge, setMethodBadge] = useState<string | null>(null);
   const [publishing, setPublishing] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -46,13 +52,46 @@ export function UploadWizard({ demoMode }: UploadWizardProps) {
     }
   }
 
-  async function handleExtract() {
+  async function parseOptionalLogClientSide(): Promise<ParsedGameLog | null> {
+    if (!logFile) return null;
+    const text = await logFile.text();
+    return parseGameLog(text);
+  }
+
+  async function handleLocalOcr() {
     if (!screenshotFile) {
       setError("Please select a standings/VP chart screenshot first.");
       return;
     }
     setError(null);
-    setExtracting(true);
+    setExtractMode("local");
+    setProgressText("Starting deterministic local OCR...");
+    try {
+      const parsedLog = await parseOptionalLogClientSide();
+      const result = await extractGameLocallyInBrowser(screenshotFile, parsedLog, setProgressText);
+      setExtracted(result);
+      setLogSummary(parsedLog);
+      setMethodBadge("Local Browser OCR (Zero AI)");
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Local OCR could not parse this screenshot. Try Gemini Vision or Manual Entry."
+      );
+    } finally {
+      setExtractMode(null);
+      setProgressText(null);
+    }
+  }
+
+  async function handleGeminiExtract() {
+    if (!screenshotFile) {
+      setError("Please select a standings/VP chart screenshot first.");
+      return;
+    }
+    setError(null);
+    setExtractMode("gemini");
+    setProgressText("Reading screenshot with Gemini Vision...");
     try {
       const fd = new FormData();
       fd.append("screenshot", screenshotFile);
@@ -61,17 +100,33 @@ export function UploadWizard({ demoMode }: UploadWizardProps) {
       const res = await fetch("/api/extract", { method: "POST", body: fd });
       const data = await res.json();
       if (!res.ok) {
-        setError(data.error || "Failed to extract standings from screenshot.");
+        setError(data.error || "Gemini Vision failed. Try Read Locally (Zero AI) or Enter Manually.");
         return;
       }
 
       setExtracted(data.extracted);
       setLogSummary(data.logSummary ?? null);
+      setMethodBadge(`Gemini Vision (${data.modelUsed || "AI"})`);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Network error while parsing.");
+      setError(err instanceof Error ? err.message : "Network error while calling Gemini.");
     } finally {
-      setExtracting(false);
+      setExtractMode(null);
+      setProgressText(null);
     }
+  }
+
+  async function handleManualEntry() {
+    if (!screenshotFile) {
+      setError("Please select a standings/VP chart screenshot first (it is archived with the game).");
+      return;
+    }
+    setError(null);
+    const parsedLog = await parseOptionalLogClientSide();
+    setExtracted(buildManualTemplate(parsedLog));
+    setLogSummary(parsedLog);
+    setMethodBadge(
+      parsedLog ? "Manual Entry (Pre-filled from .txt Log)" : "Manual Entry (Zero AI)"
+    );
   }
 
   function updatePlayer(idx: number, patch: Partial<ExtractedPlayer>) {
@@ -87,7 +142,7 @@ export function UploadWizard({ demoMode }: UploadWizardProps) {
       players: [
         ...extracted.players,
         {
-          name: "Player",
+          name: `Player ${extracted.players.length + 1}`,
           corporation: "",
           tr: 20,
           milestones: 0,
@@ -97,7 +152,7 @@ export function UploadWizard({ demoMode }: UploadWizardProps) {
           cards: 0,
           escape_penalty: 0,
           total: 20,
-          megacredits: 0,
+          megacredits: null,
           time_seconds: null,
           actions: null,
           vp_by_generation: [],
@@ -150,6 +205,7 @@ export function UploadWizard({ demoMode }: UploadWizardProps) {
   }
 
   const liveWarnings = extracted ? validateExtractedGame(extracted) : [];
+  const busy = extractMode !== null;
 
   return (
     <div className="space-y-6">
@@ -214,7 +270,7 @@ export function UploadWizard({ demoMode }: UploadWizardProps) {
                 {logFile ? logFile.name : "Click to attach game log .txt file"}
               </span>
               <span className="mt-1 text-xs text-slate-400">
-                Unlocks card play timeline, preludes, colonies, milestones, awards &amp; attack stats
+                100% deterministic parser · Auto-fills player names, corps, cards, milestones &amp; attacks
               </span>
               <input
                 id="log-input"
@@ -251,32 +307,63 @@ export function UploadWizard({ demoMode }: UploadWizardProps) {
         <div className="mt-5 flex flex-wrap items-center gap-3">
           <button
             type="button"
-            disabled={!screenshotFile || extracting}
-            onClick={handleExtract}
+            disabled={!screenshotFile || busy}
+            onClick={handleLocalOcr}
             className="inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-lg bg-orange-600 px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-orange-500 disabled:cursor-not-allowed disabled:opacity-50"
           >
-            {extracting ? (
+            {extractMode === "local" ? (
               <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
             ) : (
-              <Sparkles className="h-4 w-4" aria-hidden="true" />
+              <Cpu className="h-4 w-4" aria-hidden="true" />
             )}
-            {extracting ? "Reading screenshot with Gemini..." : "Extract Standings & Parse Log"}
+            {extractMode === "local" ? progressText || "Running local OCR..." : "Read Locally (Zero AI)"}
           </button>
-          <span className="text-xs text-slate-400">
-            You&apos;ll be able to review and edit every number before publishing.
-          </span>
+
+          <button
+            type="button"
+            disabled={!screenshotFile || busy}
+            onClick={handleGeminiExtract}
+            className="inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-lg border border-slate-700 bg-slate-800/80 px-4 py-2.5 text-sm font-medium text-slate-100 transition-colors hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {extractMode === "gemini" ? (
+              <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+            ) : (
+              <Sparkles className="h-4 w-4 text-amber-400" aria-hidden="true" />
+            )}
+            {extractMode === "gemini" ? "Calling Gemini..." : "Use Gemini Vision (Reads VP Curve)"}
+          </button>
+
+          <button
+            type="button"
+            disabled={!screenshotFile || busy}
+            onClick={handleManualEntry}
+            className="inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-lg border border-slate-700 px-4 py-2.5 text-sm font-medium text-slate-300 transition-colors hover:bg-slate-800 hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            <Edit3 className="h-4 w-4" aria-hidden="true" />
+            Enter Manually
+          </button>
         </div>
+
+        <p className="mt-2.5 text-xs text-slate-400">
+          <strong>Read Locally</strong> runs deterministic OCR right in your browser (no API quota or 503 errors). Attach the optional{" "}
+          <code className="text-slate-300">.txt</code> log to auto-verify player names &amp; corporations.
+        </p>
       </section>
 
       {/* Step 2: Review & Edit Extracted Data */}
       {extracted && (
         <section className="rounded-2xl border border-slate-800 bg-[#111827] p-6 space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2.5">
               <span className="flex h-6 w-6 items-center justify-center rounded-full bg-emerald-600 text-xs font-bold text-white">
                 2
               </span>
               <h2 className="text-lg font-semibold text-white">Review &amp; Confirm</h2>
+              {methodBadge && (
+                <span className="rounded-full border border-slate-700 bg-slate-800/80 px-2.5 py-0.5 text-xs text-slate-300">
+                  {methodBadge}
+                </span>
+              )}
             </div>
             <button
               type="button"
@@ -500,6 +587,7 @@ export function UploadWizard({ demoMode }: UploadWizardProps) {
               onClick={() => {
                 setExtracted(null);
                 setLogSummary(null);
+                setMethodBadge(null);
               }}
               className="min-h-[44px] cursor-pointer rounded-lg border border-slate-700 px-4 py-2 text-sm font-medium text-slate-300 hover:bg-slate-800"
             >
