@@ -5,6 +5,7 @@ import {
   NotAResultScreenshotError,
   validateExtractedGame,
 } from "@/lib/extractor";
+import { enrichWithGameLog } from "@/lib/local-ocr";
 import { parseGameLog } from "@/lib/log-parser";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
@@ -61,11 +62,10 @@ export async function POST(request: Request) {
     const buffer = Buffer.from(arrayBuffer);
     const imageHash = crypto.createHash("sha256").update(buffer).digest("hex");
 
-    const { game: extracted, modelUsed } = await extractGameFromScreenshot(
+    const { game: rawExtracted, modelUsed } = await extractGameFromScreenshot(
       buffer,
       screenshot.type || "image/png"
     );
-    const warnings = validateExtractedGame(extracted);
 
     let logSummary = null;
     if (logFile instanceof File && logFile.size > 0) {
@@ -78,6 +78,9 @@ export async function POST(request: Request) {
       const logText = await logFile.text();
       logSummary = parseGameLog(logText);
     }
+
+    const extracted = enrichWithGameLog(rawExtracted, logSummary);
+    const warnings = validateExtractedGame(extracted);
 
     return NextResponse.json({
       extracted,

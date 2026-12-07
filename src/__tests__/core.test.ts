@@ -254,6 +254,13 @@ describe("deterministic local OCR helpers", () => {
     expect(colin.megacredits).toBe(78);
     expect(colin.time_seconds).toBe(29 * 60 + 24);
     expect(colin.actions).toBe(163);
+
+    // Self-heals clipped leading digit on TR ("5" -> "55") using Total
+    const clippedYeongbo = parseOcrRowNumbers("5 15 5 5 5 19 104 70 1:14:19 131");
+    expect(clippedYeongbo.tr).toBe(55);
+    expect(clippedYeongbo.total).toBe(104);
+    expect(clippedYeongbo.megacredits).toBe(70);
+    expect(clippedYeongbo.actions).toBe(131);
   });
 
   it("parses header banner and enriches noisy OCR names using the .txt log", () => {
@@ -280,14 +287,14 @@ describe("deterministic local OCR helpers", () => {
           {
             name: "Yeongb0k",
             corporation: "Eco1ine",
-            tr: 49,
-            milestones: 10,
+            tr: 9, // clipped from 49
+            milestones: 5, // log knows Yeongbok claimed 2 milestones (10 VP)
             awards: 9,
-            greenery: 12,
+            greenery: 4, // log knows Yeongbok placed 14 greeneries (14 VP, incl. final greenery)
             city: 14,
             cards: 24,
             escape_penalty: 0,
-            total: 118,
+            total: 120,
             megacredits: 52,
             time_seconds: null,
             actions: null,
@@ -300,5 +307,8 @@ describe("deterministic local OCR helpers", () => {
     expect(enriched.generations).toBe(10);
     expect(enriched.players[0].name).toBe("Yeongbok");
     expect(enriched.players[0].corporation).toBe("Ecoline");
+    expect(enriched.players[0].milestones).toBe(10);
+    expect(enriched.players[0].greenery).toBe(14);
+    expect(enriched.players[0].tr).toBe(49);
   });
 });

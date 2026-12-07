@@ -71,42 +71,49 @@ export function parseOcrRowNumbers(
     hasPenaltyColumn = numsBefore.length >= 9;
   }
 
+  let escape_penalty = 0;
+  let total: number;
+  let megacredits: number | null;
+
   if (hasPenaltyColumn) {
-    const escape_penalty = numsBefore[6] ?? 0;
-    const total = numsBefore[7] ?? sum6 + escape_penalty;
-    const megacredits = numsBefore[8] ?? null;
-    return {
-      tr,
-      milestones,
-      awards,
-      greenery,
-      city,
-      cards,
-      escape_penalty,
-      total,
-      megacredits,
-      time_seconds: parsedTime,
-      actions,
-      hasPenaltyColumn: true,
-    };
+    escape_penalty = numsBefore[6] ?? 0;
+    total = numsBefore[7] ?? sum6 + escape_penalty;
+    megacredits = numsBefore[8] ?? null;
+  } else {
+    total = numsBefore[6] ?? sum6;
+    megacredits = numsBefore[7] ?? null;
   }
 
-  const total = numsBefore[6] ?? sum6;
-  const megacredits = numsBefore[7] ?? null;
+  // Self-heal clipped leading digit on TR (e.g. OCR read "5" instead of "55", or "0" instead of "40")
+  // when all other columns add up cleanly to Total.
+  let repairedTr = tr;
+  const currentSum = repairedTr + milestones + awards + greenery + city + cards + escape_penalty;
+  if (currentSum !== total) {
+    const expectedTr = total - (milestones + awards + greenery + city + cards + escape_penalty);
+    if (
+      expectedTr >= 20 &&
+      expectedTr <= 150 &&
+      (String(expectedTr).endsWith(String(repairedTr)) ||
+        String(expectedTr).startsWith(String(repairedTr)))
+    ) {
+      repairedTr = expectedTr;
+    }
+  }
+
   return {
-    tr,
+    tr: repairedTr,
     milestones,
     awards,
     greenery,
     city,
     cards,
-    escape_penalty: 0,
+    escape_penalty,
     total,
     megacredits,
     // Ignore time taken in metrics when there is no Penalty column
-    time_seconds: null,
+    time_seconds: hasPenaltyColumn ? parsedTime : null,
     actions,
-    hasPenaltyColumn: false,
+    hasPenaltyColumn,
   };
 }
 
@@ -136,7 +143,8 @@ function similarityScore(a: string, b: string): number {
 
 /**
  * Cross-checks OCR-extracted results against the deterministic .txt game log
- * to snap player names, exact corporations, and generation count.
+ * to snap player names, exact corporations, generation count, and verify/repair
+ * Milestones VP (5 per claimed milestone), Greenery VP (1 per greenery tile), and TR.
  */
 export function enrichWithGameLog(
   game: ExtractedGame,
@@ -157,16 +165,52 @@ export function enrichWithGameLog(
       }
     }
 
-    if (bestName) {
-      usedLogPlayers.add(bestName);
-      const summary = log.playerSummaries[bestName];
-      return {
-        ...p,
-        name: bestName,
-        corporation: summary?.corporation || p.corporation,
-      };
+    if (!bestName) return p;
+
+    usedLogPlayers.add(bestName);
+    const summary = log.playerSummaries[bestName];
+    let tr = p.tr;
+    let milestones = p.milestones;
+    let greenery = p.greenery;
+
+    if (summary) {
+      // Exact Milestones VP from log (each claimed milestone = 5 VP)
+      const logMilestonesVp = summary.milestonesClaimed.length * 5;
+      if (milestones !== logMilestonesVp) {
+        milestones = logMilestonesVp;
+      }
+
+      // Exact Greenery VP from log (each greenery tile = 1 VP)
+      const logGreeneryVp = summary.tilesPlaced.greenery;
+      if (greenery !== logGreeneryVp && logGreeneryVp >= 0) {
+        greenery = logGreeneryVp;
+      }
+
+      // Re-check TR against Total after snapping exact Milestones & Greenery from log
+      const sumNow = tr + milestones + p.awards + greenery + p.city + p.cards + p.escape_penalty;
+      if (sumNow !== p.total) {
+        const expectedTr =
+          p.total - (milestones + p.awards + greenery + p.city + p.cards + p.escape_penalty);
+        if (
+          expectedTr >= 20 &&
+          expectedTr <= 150 &&
+          (tr < 20 ||
+            String(expectedTr).endsWith(String(tr)) ||
+            String(expectedTr).startsWith(String(tr)))
+        ) {
+          tr = expectedTr;
+        }
+      }
     }
-    return p;
+
+    return {
+      ...p,
+      name: bestName,
+      corporation: summary?.corporation || p.corporation,
+      tr,
+      milestones,
+      greenery,
+    };
   });
 
   const winnerMatch = players.find(
@@ -406,38 +450,53 @@ function detectColoredRowBands(
 
 /**
  * Finds the safest vertical split point between the Player/Corp column (left)
- * and the TR numeric column (right) by locating the widest empty gap around 24%–34% of row width.
+ * and the TR numeric column (right) across ALL rows combined so every row shares
+ * the exact same column boundary and never clips the first digit of TR.
  */
-function findNameColumnSplitX(
+function findTableNameSplitX(
   fullCtx: CanvasRenderingContext2D,
-  band: RowBand
+  bands: RowBand[]
 ): number {
-  const rowWidth = band.xEnd - band.xStart;
-  const rowHeight = band.yEnd - band.yStart + 1;
-  const searchStart = Math.round(rowWidth * 0.22);
-  const searchEnd = Math.round(rowWidth * 0.34);
-  const bgLuma = 0.299 * band.bgR + 0.587 * band.bgG + 0.114 * band.bgB;
+  const xStart = Math.min(...bands.map((b) => b.xStart));
+  const xEnd = Math.max(...bands.map((b) => b.xEnd));
+  const rowWidth = xEnd - xStart;
 
-  const imgData = fullCtx.getImageData(band.xStart, band.yStart, rowWidth, rowHeight).data;
+  // In TM herokuapp standings, Name/Corp is within [0%, 28%] and TR starts around 29%–33%.
+  // Keep searchStart/searchEnd strictly before the TR column center so we never split inside TR.
+  const searchStart = Math.round(rowWidth * 0.21);
+  const searchEnd = Math.round(rowWidth * 0.30);
 
-  let bestGapCenter = Math.round(rowWidth * 0.29);
+  // Count foreground pixels at each column x across all player rows
+  const colFg = new Int32Array(rowWidth);
+  for (const band of bands) {
+    const bw = band.xEnd - band.xStart;
+    const bh = band.yEnd - band.yStart + 1;
+    const bgLuma = 0.299 * band.bgR + 0.587 * band.bgG + 0.114 * band.bgB;
+    const imgData = fullCtx.getImageData(band.xStart, band.yStart, bw, bh).data;
+
+    for (let x = 0; x < bw; x++) {
+      const globalX = band.xStart - xStart + x;
+      if (globalX < searchStart || globalX > searchEnd) continue;
+      for (let y = 3; y < bh - 3; y++) {
+        const idx = (y * bw + x) * 4;
+        const r = imgData[idx];
+        const g = imgData[idx + 1];
+        const b = imgData[idx + 2];
+        const dist = Math.hypot(r - band.bgR, g - band.bgG, b - band.bgB);
+        const luma = 0.299 * r + 0.587 * g + 0.114 * b;
+        if (dist > 34 && luma > bgLuma + 12) {
+          colFg[globalX]++;
+        }
+      }
+    }
+  }
+
+  let bestGapCenter = Math.round(rowWidth * 0.27);
   let bestGapWidth = 0;
   let curStart = -1;
 
   for (let x = searchStart; x <= searchEnd; x++) {
-    let fgPixels = 0;
-    for (let y = 3; y < rowHeight - 3; y++) {
-      const idx = (y * rowWidth + x) * 4;
-      const r = imgData[idx];
-      const g = imgData[idx + 1];
-      const b = imgData[idx + 2];
-      const dist = Math.hypot(r - band.bgR, g - band.bgG, b - band.bgB);
-      const luma = 0.299 * r + 0.587 * g + 0.114 * b;
-      if (dist > 34 && luma > bgLuma + 12) {
-        fgPixels++;
-      }
-    }
-    if (fgPixels <= 1) {
+    if (colFg[x] <= 1) {
       if (curStart === -1) curStart = x;
     } else if (curStart !== -1) {
       const w = x - curStart;
@@ -456,7 +515,7 @@ function findNameColumnSplitX(
     }
   }
 
-  return band.xStart + bestGapCenter;
+  return xStart + bestGapCenter;
 }
 
 /**
@@ -575,12 +634,13 @@ export async function extractGameLocallyInBrowser(
 
       // 2. Read each detected player row (Left Name/Corp + Right Numeric Columns)
       const rawRows: { name: string; corporation: string; numbersText: string }[] = [];
+      const tableSplitX = findTableNameSplitX(fullCtx, bands);
 
       for (let i = 0; i < bands.length; i++) {
         onProgress?.(`Reading player row ${i + 1} of ${bands.length}...`);
         const b = bands[i];
         const rowHeight = b.yEnd - b.yStart + 1;
-        const splitX = findNameColumnSplitX(fullCtx, b);
+        const splitX = tableSplitX;
         const bg = { r: b.bgR, g: b.bgG, b: b.bgB };
 
         const leftCanvas = cropToHighContrastCanvas(
