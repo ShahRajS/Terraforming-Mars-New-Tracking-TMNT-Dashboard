@@ -8,6 +8,7 @@ Extract the standings table and VP chart and return ONLY valid JSON matching thi
   "is_tm_result": boolean,          // false if this is not a Terraforming Mars end-game score screen
   "winner": string,                 // name in the "<name> won!" banner
   "generations": number,            // from "Victory point breakdown after N generations"
+  "has_penalty_column": boolean,    // true ONLY if the hourglass (Escape Velocity penalty) column is present between VP and Total
   "players": [
     {
       "name": string,               // underlined player name
@@ -126,6 +127,14 @@ export function parseExtractionPayload(raw: Record<string, unknown>): ExtractedG
     throw new NotAResultScreenshotError();
   }
 
+  const hasPenaltyColumn =
+    typeof raw.has_penalty_column === "boolean"
+      ? raw.has_penalty_column
+      : raw.players.some((item) => {
+          const p = item as Record<string, unknown>;
+          return p.escape_penalty !== undefined && p.escape_penalty !== null;
+        });
+
   const players: ExtractedPlayer[] = raw.players.map((item) => {
     const p = item as Record<string, unknown>;
     const vpArr = Array.isArray(p.vp_by_generation)
@@ -141,13 +150,15 @@ export function parseExtractionPayload(raw: Record<string, unknown>): ExtractedG
       greenery: toInt(p.greenery),
       city: toInt(p.city),
       cards: toInt(p.cards),
-      escape_penalty: toInt(p.escape_penalty),
+      escape_penalty: hasPenaltyColumn ? toInt(p.escape_penalty) : 0,
       total: toInt(p.total),
       megacredits: toNullableInt(p.megacredits),
-      time_seconds: parseTimeToSeconds(
-        (p.time as string | number | null | undefined) ??
-          (p.time_seconds as number | null | undefined)
-      ),
+      time_seconds: hasPenaltyColumn
+        ? parseTimeToSeconds(
+            (p.time as string | number | null | undefined) ??
+              (p.time_seconds as number | null | undefined)
+          )
+        : null,
       actions: toNullableInt(p.actions),
       vp_by_generation: vpArr,
     };
@@ -156,6 +167,7 @@ export function parseExtractionPayload(raw: Record<string, unknown>): ExtractedG
   return {
     winner: String(raw.winner ?? players[0]?.name ?? "").trim(),
     generations: toInt(raw.generations, 1),
+    has_penalty_column: hasPenaltyColumn,
     players,
   };
 }

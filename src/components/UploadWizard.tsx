@@ -181,10 +181,18 @@ export function UploadWizard({ demoMode }: UploadWizardProps) {
     setError(null);
     setPublishing(true);
     try {
+      const payloadToSave: ExtractedGame = {
+        ...extracted,
+        players: extracted.players.map((p) =>
+          extracted.has_penalty_column
+            ? p
+            : { ...p, escape_penalty: 0, time_seconds: null }
+        ),
+      };
       const fd = new FormData();
       fd.append("screenshot", screenshotFile);
       if (logFile) fd.append("log", logFile);
-      fd.append("game", JSON.stringify(extracted));
+      fd.append("game", JSON.stringify(payloadToSave));
       fd.append("notes", notes);
       fd.append("playedAt", playedAt);
 
@@ -434,6 +442,32 @@ export function UploadWizard({ demoMode }: UploadWizardProps) {
             </div>
           </div>
 
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-800 bg-[#0c1220] px-4 py-3 text-xs">
+            <label className="inline-flex cursor-pointer items-center gap-2.5 text-slate-200">
+              <input
+                type="checkbox"
+                checked={Boolean(extracted.has_penalty_column)}
+                onChange={(e) => {
+                  const checked = e.target.checked;
+                  setExtracted({
+                    ...extracted,
+                    has_penalty_column: checked,
+                    players: extracted.players.map((p) =>
+                      checked ? p : { ...p, escape_penalty: 0, time_seconds: null }
+                    ),
+                  });
+                }}
+                className="h-4 w-4 rounded border-slate-600 bg-slate-900 text-orange-500"
+              />
+              <span className="font-medium">Game had Escape Velocity (Penalty column)</span>
+            </label>
+            <span className="text-slate-400">
+              {extracted.has_penalty_column
+                ? "Penalty & time taken will be recorded in metrics."
+                : "No Penalty column — time taken is ignored in metrics for this game."}
+            </span>
+          </div>
+
           <div className="table-wrapper" tabIndex={0} role="region" aria-label="Editable standings">
             <table className="data-table">
               <thead>
@@ -446,7 +480,7 @@ export function UploadWizard({ demoMode }: UploadWizardProps) {
                   <th>Green</th>
                   <th>City</th>
                   <th>Cards</th>
-                  <th>Pen</th>
+                  {extracted.has_penalty_column && <th>Pen</th>}
                   <th>Total</th>
                   <th>M€</th>
                   <th>Actions</th>
@@ -457,6 +491,26 @@ export function UploadWizard({ demoMode }: UploadWizardProps) {
                 {extracted.players.map((p, idx) => {
                   const sum = computeComponentSum(p);
                   const mismatch = sum !== p.total;
+                  const numericCols = extracted.has_penalty_column
+                    ? ([
+                        "tr",
+                        "milestones",
+                        "awards",
+                        "greenery",
+                        "city",
+                        "cards",
+                        "escape_penalty",
+                        "total",
+                      ] as const)
+                    : ([
+                        "tr",
+                        "milestones",
+                        "awards",
+                        "greenery",
+                        "city",
+                        "cards",
+                        "total",
+                      ] as const);
                   return (
                     <tr key={idx}>
                       <td>
@@ -477,18 +531,7 @@ export function UploadWizard({ demoMode }: UploadWizardProps) {
                           className="w-32 rounded border border-slate-700 bg-[#0a101d] px-2 py-1 text-xs text-white"
                         />
                       </td>
-                      {(
-                        [
-                          "tr",
-                          "milestones",
-                          "awards",
-                          "greenery",
-                          "city",
-                          "cards",
-                          "escape_penalty",
-                          "total",
-                        ] as const
-                      ).map((field) => (
+                      {numericCols.map((field) => (
                         <td key={field}>
                           <input
                             aria-label={`${p.name} ${field}`}

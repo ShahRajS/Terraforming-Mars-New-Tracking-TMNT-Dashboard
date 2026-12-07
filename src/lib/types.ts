@@ -18,6 +18,7 @@ export interface ExtractedPlayer {
 export interface ExtractedGame {
   winner: string;
   generations: number;
+  has_penalty_column?: boolean;
   players: ExtractedPlayer[];
 }
 

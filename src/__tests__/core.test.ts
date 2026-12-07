@@ -78,7 +78,9 @@ describe("screenshot extractor validation", () => {
 
     expect(validateExtractedGame(game)).toEqual([]);
     expect(computePlacements(game)).toEqual({ Yeongbok: 1, Rishi: 2, Raj: 3 });
-    expect(game.players[2].time_seconds).toBe(42 * 60 + 34);
+    // No penalty column in GAME1 -> time_seconds is ignored (null)
+    expect(game.has_penalty_column).toBe(false);
+    expect(game.players[2].time_seconds).toBeNull();
     expect(buildGameFingerprint(game)).toContain("11|");
   });
 
@@ -210,27 +212,48 @@ describe("analytics engine", () => {
 });
 
 describe("deterministic local OCR helpers", () => {
-  it("parses standard and escape-velocity numeric rows accurately", () => {
-    const row1 = parseOcrRowNumbers("59 5 7 15 15 23 124 80 25:49 153");
-    expect(row1).toEqual({
-      tr: 59,
-      milestones: 5,
-      awards: 7,
-      greenery: 15,
-      city: 15,
-      cards: 23,
+  it("parses standard rows (ignoring time when no penalty column) and escape-velocity rows", () => {
+    // Exact numbers from user's Yeongbo / Raj 2-player screenshot (no Penalty column)
+    const yeongbo = parseOcrRowNumbers("55 15 5 5 5 19 104 70 1:14:19 131");
+    expect(yeongbo).toEqual({
+      tr: 55,
+      milestones: 15,
+      awards: 5,
+      greenery: 5,
+      city: 5,
+      cards: 19,
       escape_penalty: 0,
-      total: 124,
-      megacredits: 80,
-      time_seconds: 25 * 60 + 49,
-      actions: 153,
+      total: 104,
+      megacredits: 70,
+      time_seconds: null,
+      actions: 131,
+      hasPenaltyColumn: false,
     });
 
-    const row2 = parseOcrRowNumbers("36 5 12 4 7 45 0 109 78 29:24 163");
-    expect(row2.escape_penalty).toBe(0);
-    expect(row2.total).toBe(109);
-    expect(row2.megacredits).toBe(78);
-    expect(row2.actions).toBe(163);
+    const raj = parseOcrRowNumbers("40 0 5 7 11 24 87 59 56:42 157");
+    expect(raj).toEqual({
+      tr: 40,
+      milestones: 0,
+      awards: 5,
+      greenery: 7,
+      city: 11,
+      cards: 24,
+      escape_penalty: 0,
+      total: 87,
+      megacredits: 59,
+      time_seconds: null,
+      actions: 157,
+      hasPenaltyColumn: false,
+    });
+
+    // Escape velocity row (has Penalty column -> keeps time_seconds)
+    const colin = parseOcrRowNumbers("36 5 12 4 7 45 0 109 78 29:24 163");
+    expect(colin.hasPenaltyColumn).toBe(true);
+    expect(colin.escape_penalty).toBe(0);
+    expect(colin.total).toBe(109);
+    expect(colin.megacredits).toBe(78);
+    expect(colin.time_seconds).toBe(29 * 60 + 24);
+    expect(colin.actions).toBe(163);
   });
 
   it("parses header banner and enriches noisy OCR names using the .txt log", () => {

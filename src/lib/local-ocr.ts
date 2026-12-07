@@ -13,14 +13,19 @@ export interface ParsedRowNumbers {
   megacredits: number | null;
   time_seconds: number | null;
   actions: number | null;
+  hasPenaltyColumn: boolean;
 }
 
 /**
- * Deterministically parses the numeric portion of a Terraforming Mars standings row.
- * Handles both standard (6 VP cols + Total + M€ + Time + Actions)
- * and Escape Velocity (7 VP cols + Total + M€ + Time + Actions) layouts.
+ * Deterministically parses the numeric portion of a single Terraforming Mars standings row.
+ * Uses the VP sum invariant (TR + M + A + Green + City + Cards [+ Pen] === Total)
+ * to reliably distinguish standard games from Escape Velocity (Penalty column) games.
+ * Per user policy: when no Penalty column is present, time_seconds is ignored (set to null).
  */
-export function parseOcrRowNumbers(rawText: string): ParsedRowNumbers {
+export function parseOcrRowNumbers(
+  rawText: string,
+  forcePenaltyColumn?: boolean
+): ParsedRowNumbers {
   const cleaned = rawText
     .replace(/[|]/g, " ")
     .replace(/[Oo](?=\d)/g, "0")
@@ -28,9 +33,9 @@ export function parseOcrRowNumbers(rawText: string): ParsedRowNumbers {
     .replace(/\s+/g, " ")
     .trim();
 
-  // Extract time token (e.g. 25:49 or 1:02:03)
+  // Extract time token (e.g. 25:49 or 1:14:19)
   const timeMatch = cleaned.match(/\b(\d{1,2}:\d{2}(?::\d{2})?)\b/);
-  const time_seconds = timeMatch ? parseTimeToSeconds(timeMatch[1]) : null;
+  const parsedTime = timeMatch ? parseTimeToSeconds(timeMatch[1]) : null;
 
   let beforeTime = cleaned;
   let afterTime = "";
@@ -41,13 +46,35 @@ export function parseOcrRowNumbers(rawText: string): ParsedRowNumbers {
 
   const numsBefore = (beforeTime.match(/-?\d+/g) ?? []).map((n) => Number.parseInt(n, 10));
   const numsAfter = (afterTime.match(/-?\d+/g) ?? []).map((n) => Number.parseInt(n, 10));
-
   const actions = numsAfter.length > 0 ? numsAfter[0] : null;
 
-  // Layout with Escape Velocity hourglass column (9 numbers before time: 6 VP + pen + total + M€)
-  if (numsBefore.length >= 9) {
-    const [tr, milestones, awards, greenery, city, cards, escape_penalty, total, megacredits] =
-      numsBefore;
+  const tr = numsBefore[0] ?? 20;
+  const milestones = numsBefore[1] ?? 0;
+  const awards = numsBefore[2] ?? 0;
+  const greenery = numsBefore[3] ?? 0;
+  const city = numsBefore[4] ?? 0;
+  const cards = numsBefore[5] ?? 0;
+  const sum6 = tr + milestones + awards + greenery + city + cards;
+
+  // Determine whether a Penalty column exists using math first, then column count
+  let hasPenaltyColumn: boolean;
+  if (forcePenaltyColumn !== undefined) {
+    hasPenaltyColumn = forcePenaltyColumn;
+  } else if (numsBefore.length >= 7 && numsBefore[6] === sum6) {
+    // Exact 6-category match -> standard table without Penalty column
+    hasPenaltyColumn = false;
+  } else if (numsBefore.length >= 8 && sum6 + numsBefore[6] === numsBefore[7]) {
+    // Exact 7-category match (with Penalty) -> Escape Velocity table
+    hasPenaltyColumn = true;
+  } else {
+    // Fallback by count: 9 numbers before time = 6 VP + pen + total + M€
+    hasPenaltyColumn = numsBefore.length >= 9;
+  }
+
+  if (hasPenaltyColumn) {
+    const escape_penalty = numsBefore[6] ?? 0;
+    const total = numsBefore[7] ?? sum6 + escape_penalty;
+    const megacredits = numsBefore[8] ?? null;
     return {
       tr,
       milestones,
@@ -58,38 +85,14 @@ export function parseOcrRowNumbers(rawText: string): ParsedRowNumbers {
       escape_penalty,
       total,
       megacredits,
-      time_seconds,
+      time_seconds: parsedTime,
       actions,
+      hasPenaltyColumn: true,
     };
   }
 
-  // Standard layout (8 numbers before time: 6 VP + total + M€)
-  if (numsBefore.length === 8) {
-    const [tr, milestones, awards, greenery, city, cards, total, megacredits] = numsBefore;
-    return {
-      tr,
-      milestones,
-      awards,
-      greenery,
-      city,
-      cards,
-      escape_penalty: 0,
-      total,
-      megacredits,
-      time_seconds,
-      actions,
-    };
-  }
-
-  // Fallback if M€ wasn't read (7 numbers before time: 6 VP + total)
-  const tr = numsBefore[0] ?? 20;
-  const milestones = numsBefore[1] ?? 0;
-  const awards = numsBefore[2] ?? 0;
-  const greenery = numsBefore[3] ?? 0;
-  const city = numsBefore[4] ?? 0;
-  const cards = numsBefore[5] ?? 0;
-  const total = numsBefore[6] ?? tr + milestones + awards + greenery + city + cards;
-
+  const total = numsBefore[6] ?? sum6;
+  const megacredits = numsBefore[7] ?? null;
   return {
     tr,
     milestones,
@@ -99,9 +102,11 @@ export function parseOcrRowNumbers(rawText: string): ParsedRowNumbers {
     cards,
     escape_penalty: 0,
     total,
-    megacredits: numsBefore[7] ?? null,
-    time_seconds,
+    megacredits,
+    // Ignore time taken in metrics when there is no Penalty column
+    time_seconds: null,
     actions,
+    hasPenaltyColumn: false,
   };
 }
 
@@ -171,6 +176,7 @@ export function enrichWithGameLog(
   return {
     winner: winnerMatch?.name || players[0]?.name || game.winner,
     generations: log.generations || game.generations,
+    has_penalty_column: game.has_penalty_column,
     players,
   };
 }
@@ -200,6 +206,7 @@ export function buildManualTemplate(log: ParsedGameLog | null): ExtractedGame {
     return {
       winner: players[0].name,
       generations: log.generations,
+      has_penalty_column: false,
       players,
     };
   }
@@ -207,6 +214,7 @@ export function buildManualTemplate(log: ParsedGameLog | null): ExtractedGame {
   return {
     winner: "Player 1",
     generations: 10,
+    has_penalty_column: false,
     players: [
       {
         name: "Player 1",
@@ -249,19 +257,43 @@ interface RowBand {
   yEnd: number;
   xStart: number;
   xEnd: number;
+  bgR: number;
+  bgG: number;
+  bgB: number;
 }
 
-function detectColoredRowBands(ctx: CanvasRenderingContext2D, width: number, height: number): RowBand[] {
-  // Standings table is always in the top ~65% of the screenshot (above the VP chart)
+/**
+ * Detects individual colored player rows in the standings table.
+ * Splits adjacent rows whenever the dominant horizontal band RGB color shifts
+ * (e.g. Red row immediately touching Purple row with 0px gap).
+ */
+function detectColoredRowBands(
+  ctx: CanvasRenderingContext2D,
+  width: number,
+  height: number
+): RowBand[] {
   const scanHeight = Math.floor(height * 0.65);
   const imgData = ctx.getImageData(0, 0, width, scanHeight).data;
 
-  const rowFlags: { saturated: boolean; minX: number; maxX: number }[] = [];
+  interface ScanlineInfo {
+    saturated: boolean;
+    minX: number;
+    maxX: number;
+    r: number;
+    g: number;
+    b: number;
+  }
+
+  const lines: ScanlineInfo[] = [];
 
   for (let y = 0; y < scanHeight; y++) {
     let satCount = 0;
     let minX = width;
     let maxX = 0;
+    let rSum = 0;
+    let gSum = 0;
+    let bSum = 0;
+
     for (let x = 0; x < width; x++) {
       const idx = (y * width + x) * 4;
       const r = imgData[idx];
@@ -269,115 +301,225 @@ function detectColoredRowBands(ctx: CanvasRenderingContext2D, width: number, hei
       const b = imgData[idx + 2];
       const max = Math.max(r, g, b);
       const min = Math.min(r, g, b);
-      // Saturated colored player row background (distinct from grey #36393f and white text)
-      if (max - min > 38 && max > 60) {
+      if (max - min > 35 && max > 55) {
         satCount++;
+        rSum += r;
+        gSum += g;
+        bSum += b;
         if (x < minX) minX = x;
         if (x > maxX) maxX = x;
       }
     }
-    // Player row spans at least 35% of image width
-    rowFlags.push({
-      saturated: satCount > width * 0.35,
+
+    const saturated = satCount > width * 0.35;
+    lines.push({
+      saturated,
       minX,
       maxX,
+      r: satCount > 0 ? Math.round(rSum / satCount) : 0,
+      g: satCount > 0 ? Math.round(gSum / satCount) : 0,
+      b: satCount > 0 ? Math.round(bSum / satCount) : 0,
     });
   }
 
-  const rawBands: RowBand[] = [];
-  let inBand = false;
-  let startY = 0;
-  let bandMinX = width;
-  let bandMaxX = 0;
+  const bands: RowBand[] = [];
+  let active: {
+    yStart: number;
+    yEnd: number;
+    minX: number;
+    maxX: number;
+    rSum: number;
+    gSum: number;
+    bSum: number;
+    count: number;
+  } | null = null;
+
+  const flush = () => {
+    if (!active) return;
+    if (active.yEnd - active.yStart + 1 >= 22) {
+      bands.push({
+        yStart: active.yStart,
+        yEnd: active.yEnd,
+        xStart: active.minX,
+        xEnd: active.maxX,
+        bgR: Math.round(active.rSum / active.count),
+        bgG: Math.round(active.gSum / active.count),
+        bgB: Math.round(active.bSum / active.count),
+      });
+    }
+    active = null;
+  };
 
   for (let y = 0; y < scanHeight; y++) {
-    const f = rowFlags[y];
-    if (f.saturated) {
-      if (!inBand) {
-        inBand = true;
-        startY = y;
-        bandMinX = f.minX;
-        bandMaxX = f.maxX;
-      } else {
-        if (f.minX < bandMinX) bandMinX = f.minX;
-        if (f.maxX > bandMaxX) bandMaxX = f.maxX;
-      }
-    } else if (inBand) {
-      if (y - startY >= 24) {
-        rawBands.push({ yStart: startY, yEnd: y - 1, xStart: bandMinX, xEnd: bandMaxX });
-      }
-      inBand = false;
+    const line = lines[y];
+    if (!line.saturated) {
+      flush();
+      continue;
     }
-  }
-  if (inBand && scanHeight - startY >= 24) {
-    rawBands.push({ yStart: startY, yEnd: scanHeight - 1, xStart: bandMinX, xEnd: bandMaxX });
-  }
 
-  // Split very tall merged bands if two adjacent player rows have similar saturated colors
-  // (typical single player row height is ~40-85px; if a band is >1.7x the median/minimum height, split it)
-  if (rawBands.length === 0) return [];
-  const minH = Math.min(...rawBands.map((b) => b.yEnd - b.yStart + 1));
-  const finalBands: RowBand[] = [];
-
-  for (const band of rawBands) {
-    const h = band.yEnd - band.yStart + 1;
-    const count = Math.max(1, Math.round(h / Math.max(minH, 45)));
-    if (count > 1 && h > minH * 1.7) {
-      const step = h / count;
-      for (let i = 0; i < count; i++) {
-        finalBands.push({
-          yStart: Math.round(band.yStart + i * step),
-          yEnd: Math.round(band.yStart + (i + 1) * step) - 1,
-          xStart: band.xStart,
-          xEnd: band.xEnd,
-        });
-      }
+    if (!active) {
+      active = {
+        yStart: y,
+        yEnd: y,
+        minX: line.minX,
+        maxX: line.maxX,
+        rSum: line.r,
+        gSum: line.g,
+        bSum: line.b,
+        count: 1,
+      };
     } else {
-      finalBands.push(band);
+      const avgR = active.rSum / active.count;
+      const avgG = active.gSum / active.count;
+      const avgB = active.bSum / active.count;
+      const colorDiff =
+        Math.abs(line.r - avgR) + Math.abs(line.g - avgG) + Math.abs(line.b - avgB);
+
+      if (colorDiff > 45) {
+        // Adjacent player row with a different color!
+        flush();
+        active = {
+          yStart: y,
+          yEnd: y,
+          minX: line.minX,
+          maxX: line.maxX,
+          rSum: line.r,
+          gSum: line.g,
+          bSum: line.b,
+          count: 1,
+        };
+      } else {
+        active.yEnd = y;
+        if (line.minX < active.minX) active.minX = line.minX;
+        if (line.maxX > active.maxX) active.maxX = line.maxX;
+        active.rSum += line.r;
+        active.gSum += line.g;
+        active.bSum += line.b;
+        active.count += 1;
+      }
     }
   }
+  flush();
 
-  return finalBands;
+  return bands;
 }
 
+/**
+ * Finds the safest vertical split point between the Player/Corp column (left)
+ * and the TR numeric column (right) by locating the widest empty gap around 24%–34% of row width.
+ */
+function findNameColumnSplitX(
+  fullCtx: CanvasRenderingContext2D,
+  band: RowBand
+): number {
+  const rowWidth = band.xEnd - band.xStart;
+  const rowHeight = band.yEnd - band.yStart + 1;
+  const searchStart = Math.round(rowWidth * 0.22);
+  const searchEnd = Math.round(rowWidth * 0.34);
+  const bgLuma = 0.299 * band.bgR + 0.587 * band.bgG + 0.114 * band.bgB;
+
+  const imgData = fullCtx.getImageData(band.xStart, band.yStart, rowWidth, rowHeight).data;
+
+  let bestGapCenter = Math.round(rowWidth * 0.29);
+  let bestGapWidth = 0;
+  let curStart = -1;
+
+  for (let x = searchStart; x <= searchEnd; x++) {
+    let fgPixels = 0;
+    for (let y = 3; y < rowHeight - 3; y++) {
+      const idx = (y * rowWidth + x) * 4;
+      const r = imgData[idx];
+      const g = imgData[idx + 1];
+      const b = imgData[idx + 2];
+      const dist = Math.hypot(r - band.bgR, g - band.bgG, b - band.bgB);
+      const luma = 0.299 * r + 0.587 * g + 0.114 * b;
+      if (dist > 34 && luma > bgLuma + 12) {
+        fgPixels++;
+      }
+    }
+    if (fgPixels <= 1) {
+      if (curStart === -1) curStart = x;
+    } else if (curStart !== -1) {
+      const w = x - curStart;
+      if (w > bestGapWidth) {
+        bestGapWidth = w;
+        bestGapCenter = Math.round(curStart + w / 2);
+      }
+      curStart = -1;
+    }
+  }
+
+  if (curStart !== -1) {
+    const w = searchEnd - curStart;
+    if (w > bestGapWidth) {
+      bestGapCenter = Math.round(curStart + w / 2);
+    }
+  }
+
+  return band.xStart + bestGapCenter;
+}
+
+/**
+ * Crops a region and binarizes foreground text against the row's actual background RGB.
+ * Preserves both bright white VP numbers and dimmer grey M€/Time/Actions text.
+ */
 function cropToHighContrastCanvas(
   source: HTMLImageElement,
   sx: number,
   sy: number,
   sw: number,
   sh: number,
-  scale = 2
+  bg: { r: number; g: number; b: number } | null,
+  scale = 2.5
 ): HTMLCanvasElement {
+  const pad = 12;
   const canvas = document.createElement("canvas");
-  canvas.width = Math.max(1, Math.round(sw * scale));
-  canvas.height = Math.max(1, Math.round(sh * scale));
+  canvas.width = Math.max(1, Math.round(sw * scale)) + pad * 2;
+  canvas.height = Math.max(1, Math.round(sh * scale)) + pad * 2;
   const ctx = canvas.getContext("2d")!;
-  ctx.imageSmoothingEnabled = true;
-  ctx.drawImage(source, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-  // Convert light/white text on dark/colored row into crisp black text on pure white
-  const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
+  // Draw onto an offscreen canvas first so we only threshold the image area
+  const work = document.createElement("canvas");
+  work.width = Math.max(1, Math.round(sw * scale));
+  work.height = Math.max(1, Math.round(sh * scale));
+  const wctx = work.getContext("2d")!;
+  wctx.imageSmoothingEnabled = true;
+  wctx.drawImage(source, sx, sy, sw, sh, 0, 0, work.width, work.height);
+
+  const img = wctx.getImageData(0, 0, work.width, work.height);
   const d = img.data;
+  const bgLuma = bg ? 0.299 * bg.r + 0.587 * bg.g + 0.114 * bg.b : 55;
+
   for (let i = 0; i < d.length; i += 4) {
     const r = d[i];
     const g = d[i + 1];
     const b = d[i + 2];
     const luma = 0.299 * r + 0.587 * g + 0.114 * b;
-    const sat = Math.max(r, g, b) - Math.min(r, g, b);
-    // White / light-grey text has high luminance and low saturation
-    const isText = luma > 155 && sat < 65;
+
+    let isText: boolean;
+    if (bg) {
+      const dist = Math.hypot(r - bg.r, g - bg.g, b - bg.b);
+      isText = dist > 32 && luma > bgLuma + 14;
+    } else {
+      const sat = Math.max(r, g, b) - Math.min(r, g, b);
+      isText = luma > 145 && sat < 65;
+    }
+
     const v = isText ? 0 : 255;
     d[i] = v;
     d[i + 1] = v;
     d[i + 2] = v;
     d[i + 3] = 255;
   }
-  ctx.putImageData(img, 0, 0);
+  wctx.putImageData(img, 0, 0);
+  ctx.drawImage(work, pad, pad);
   return canvas;
 }
 
 /**
- * Runs 100% deterministic browser-side OCR (Tesseract.js + canvas row segmentation)
+ * Runs 100% deterministic browser-side OCR (Tesseract.js + color-transition row segmentation)
  * on a Terraforming Mars standings screenshot. Zero AI API calls.
  */
 export async function extractGameLocallyInBrowser(
@@ -417,63 +559,96 @@ export async function extractGameLocallyInBrowser(
       // 1. Read header region above the first player row
       onProgress?.("Reading header & generation count...");
       const headerHeight = Math.max(40, bands[0].yStart);
-      const headerCanvas = cropToHighContrastCanvas(img, 0, 0, img.naturalWidth, headerHeight, 2);
+      const headerCanvas = cropToHighContrastCanvas(
+        img,
+        0,
+        0,
+        img.naturalWidth,
+        headerHeight,
+        null,
+        2
+      );
       const headerRes = await worker.recognize(headerCanvas);
       const { winner: headerWinner, generations: headerGens } = parseHeaderText(
         headerRes.data.text
       );
 
-      // 2. Read each detected player row (split into Left Name/Corp + Right Numeric Columns)
-      const players: ExtractedPlayer[] = [];
+      // 2. Read each detected player row (Left Name/Corp + Right Numeric Columns)
+      const rawRows: { name: string; corporation: string; numbersText: string }[] = [];
+
       for (let i = 0; i < bands.length; i++) {
         onProgress?.(`Reading player row ${i + 1} of ${bands.length}...`);
         const b = bands[i];
-        const rowWidth = b.xEnd - b.xStart;
         const rowHeight = b.yEnd - b.yStart + 1;
-        const splitX = b.xStart + Math.round(rowWidth * 0.27);
+        const splitX = findNameColumnSplitX(fullCtx, b);
+        const bg = { r: b.bgR, g: b.bgG, b: b.bgB };
 
         const leftCanvas = cropToHighContrastCanvas(
           img,
-          b.xStart,
-          b.yStart,
-          splitX - b.xStart,
-          rowHeight,
+          b.xStart + 2,
+          b.yStart + 2,
+          Math.max(10, splitX - b.xStart - 2),
+          Math.max(10, rowHeight - 4),
+          bg,
           2.5
         );
         const rightCanvas = cropToHighContrastCanvas(
           img,
           splitX,
-          b.yStart,
-          b.xEnd - splitX,
-          rowHeight,
-          2.5
+          b.yStart + 2,
+          Math.max(10, b.xEnd - splitX - 2),
+          Math.max(10, rowHeight - 4),
+          bg,
+          3
         );
 
-        const [leftRes, rightRes] = await Promise.all([
-          worker.recognize(leftCanvas),
-          worker.recognize(rightCanvas),
-        ]);
+        await worker.setParameters({ tessedit_char_whitelist: "" });
+        const leftRes = await worker.recognize(leftCanvas);
+
+        await worker.setParameters({ tessedit_char_whitelist: "0123456789:- " });
+        const rightRes = await worker.recognize(rightCanvas);
 
         const leftLines = leftRes.data.text
           .split("\n")
           .map((l) => l.trim())
           .filter(Boolean);
-        const name = leftLines[0] || `Player ${i + 1}`;
-        const corporation = leftLines.slice(1).join(" ").trim();
 
-        const nums = parseOcrRowNumbers(rightRes.data.text);
-
-        players.push({
-          name,
-          corporation,
-          ...nums,
-          vp_by_generation: [],
+        rawRows.push({
+          name: leftLines[0] || `Player ${i + 1}`,
+          corporation: leftLines.slice(1).join(" ").trim(),
+          numbersText: rightRes.data.text,
         });
       }
+
+      // First pass to detect whether the table has a Penalty column across rows (majority vote)
+      const firstPass = rawRows.map((r) => parseOcrRowNumbers(r.numbersText));
+      const penaltyVotes = firstPass.filter((r) => r.hasPenaltyColumn).length;
+      const tableHasPenalty = penaltyVotes > rawRows.length / 2;
+
+      const players: ExtractedPlayer[] = rawRows.map((r) => {
+        const nums = parseOcrRowNumbers(r.numbersText, tableHasPenalty);
+        return {
+          name: r.name,
+          corporation: r.corporation,
+          tr: nums.tr,
+          milestones: nums.milestones,
+          awards: nums.awards,
+          greenery: nums.greenery,
+          city: nums.city,
+          cards: nums.cards,
+          escape_penalty: nums.escape_penalty,
+          total: nums.total,
+          megacredits: nums.megacredits,
+          time_seconds: nums.time_seconds,
+          actions: nums.actions,
+          vp_by_generation: [],
+        };
+      });
 
       const rawGame: ExtractedGame = {
         winner: headerWinner || players[0]?.name || "Player 1",
         generations: headerGens || logSummary?.generations || 10,
+        has_penalty_column: tableHasPenalty,
         players,
       };
 
