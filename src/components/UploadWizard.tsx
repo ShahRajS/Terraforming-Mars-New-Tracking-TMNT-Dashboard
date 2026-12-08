@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { HexButton } from "@/components/HexButton";
 import { computeComponentSum, validateExtractedGame } from "@/lib/extractor";
 import { buildManualTemplate, extractGameLocallyInBrowser } from "@/lib/local-ocr";
@@ -33,15 +33,69 @@ export function UploadWizard({ demoMode }: UploadWizardProps) {
   const [logSummary, setLogSummary] = useState<ParsedGameLog | null>(null);
   const [notes, setNotes] = useState("");
   const [playedAt, setPlayedAt] = useState(() => new Date().toISOString().slice(0, 16));
+  const [dragActive, setDragActive] = useState(false);
 
-  function handleScreenshotChange(file: File | null) {
+  const handleScreenshotChange = useCallback((file: File | null) => {
     setError(null);
+    if (file && !file.type.startsWith("image/")) {
+      setError("Screenshot must be a PNG, JPG, or WEBP image.");
+      return;
+    }
     setScreenshotFile(file);
-    if (file) {
-      const url = URL.createObjectURL(file);
-      setScreenshotPreview(url);
-    } else {
-      setScreenshotPreview(null);
+    setScreenshotPreview((prev) => {
+      if (prev) URL.revokeObjectURL(prev);
+      return file ? URL.createObjectURL(file) : null;
+    });
+  }, []);
+
+  // Support Cmd+V / Ctrl+V pasting a screenshot anywhere on the upload page
+  useEffect(() => {
+    function onWindowPaste(e: ClipboardEvent) {
+      const items = e.clipboardData?.items;
+      if (!items) return;
+      for (let i = 0; i < items.length; i++) {
+        const item = items[i];
+        if (item.type.startsWith("image/")) {
+          const blob = item.getAsFile();
+          if (!blob) continue;
+          const ext = item.type.split("/")[1]?.replace("jpeg", "jpg") || "png";
+          const named = new File(
+            [blob],
+            blob.name && blob.name !== "image.png" ? blob.name : `pasted-screenshot.${ext}`,
+            { type: item.type }
+          );
+          e.preventDefault();
+          handleScreenshotChange(named);
+          return;
+        }
+      }
+    }
+
+    window.addEventListener("paste", onWindowPaste);
+    return () => window.removeEventListener("paste", onWindowPaste);
+  }, [handleScreenshotChange]);
+
+  async function handleClipboardButtonPaste() {
+    setError(null);
+    if (!navigator.clipboard || typeof navigator.clipboard.read !== "function") {
+      setError("Press Cmd+V (or Ctrl+V) anywhere on this page to paste a screenshot.");
+      return;
+    }
+    try {
+      const clipboardItems = await navigator.clipboard.read();
+      for (const item of clipboardItems) {
+        const imgType = item.types.find((t) => t.startsWith("image/"));
+        if (imgType) {
+          const blob = await item.getType(imgType);
+          const ext = imgType.split("/")[1]?.replace("jpeg", "jpg") || "png";
+          const file = new File([blob], `pasted-screenshot.${ext}`, { type: imgType });
+          handleScreenshotChange(file);
+          return;
+        }
+      }
+      setError("No image found in your clipboard. Copy a screenshot first, then paste.");
+    } catch {
+      setError("Clipboard permission was denied. Press Cmd+V (or Ctrl+V) anywhere on this page instead.");
     }
   }
 
@@ -270,25 +324,49 @@ export function UploadWizard({ demoMode }: UploadWizardProps) {
 
         <div className="grid gap-5 md:grid-cols-2">
           <div>
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+              <label
+                htmlFor="screenshot-input"
+                className="text-sm font-semibold text-ink"
+              >
+                Standings and VP chart screenshot (required)
+              </label>
+              <button
+                type="button"
+                onClick={handleClipboardButtonPaste}
+                className="min-h-[32px] cursor-pointer rounded border border-line bg-oxide px-2.5 text-xs font-semibold text-ink-soft transition-colors hover:border-accent hover:text-ink"
+              >
+                Paste image
+              </button>
+            </div>
             <label
               htmlFor="screenshot-input"
-              className="mb-2 block text-sm font-semibold text-ink"
-            >
-              Standings and VP chart screenshot (required)
-            </label>
-            <label
-              htmlFor="screenshot-input"
+              onDragOver={(e) => {
+                e.preventDefault();
+                setDragActive(true);
+              }}
+              onDragLeave={() => setDragActive(false)}
+              onDrop={(e) => {
+                e.preventDefault();
+                setDragActive(false);
+                const dropped = e.dataTransfer.files?.[0] ?? null;
+                if (dropped) handleScreenshotChange(dropped);
+              }}
               className={`flex min-h-[150px] cursor-pointer flex-col items-center justify-center rounded border-2 border-dashed p-5 text-center transition-colors ${
-                screenshotFile
+                dragActive
+                  ? "border-accent bg-oxide"
+                  : screenshotFile
                   ? "border-vp-greenery bg-oxide"
                   : "border-line bg-oxide hover:border-accent"
               }`}
             >
               <span className="text-base font-semibold text-ink">
-                {screenshotFile ? screenshotFile.name : "Choose PNG, JPG, or WEBP screenshot"}
+                {screenshotFile
+                  ? screenshotFile.name
+                  : "Choose, drag, or paste (Cmd+V / Ctrl+V) a screenshot"}
               </span>
               <span className="mt-1 text-sm text-muted">
-                End-game breakdown screen from terraforming-mars.herokuapp.com
+                PNG, JPG, or WEBP from terraforming-mars.herokuapp.com
               </span>
               <input
                 id="screenshot-input"
