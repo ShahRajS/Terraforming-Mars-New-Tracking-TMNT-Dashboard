@@ -79,10 +79,18 @@ export function Navbar({ user }: NavbarProps) {
 
       <div className="ml-auto flex flex-wrap items-center gap-x-6 gap-y-2">
         {user ? (
-          <div className="flex items-center gap-4">
-            <span className="max-w-[150px] truncate text-sm text-ink-soft">
+          <div className="flex items-center gap-5">
+            <Link
+              href="/account"
+              aria-current={pathname.startsWith("/account") ? "page" : undefined}
+              className={`inline-flex min-h-[44px] max-w-[160px] items-center truncate text-base transition-colors ${
+                pathname.startsWith("/account")
+                  ? "font-semibold text-accent"
+                  : "font-semibold text-ink hover:text-accent"
+              }`}
+            >
               {user.displayName}
-            </span>
+            </Link>
             <button
               type="button"
               onClick={handleSignOut}

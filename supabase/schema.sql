@@ -7,6 +7,10 @@ create extension if not exists "pgcrypto";
 create table if not exists public.profiles (
   id uuid primary key references auth.users(id) on delete cascade,
   display_name text not null,
+  linked_player_name text,
+  favorite_color text,
+  favorite_card text,
+  favorite_corporation text,
   created_at timestamptz not null default now()
 );
 
@@ -129,6 +133,10 @@ drop policy if exists "Public game_players read" on public.game_players;
 create policy "Public game_players read" on public.game_players for select using (true);
 
 -- Verified user INSERT / UPDATE / DELETE policies
+drop policy if exists "Own profile insert" on public.profiles;
+create policy "Own profile insert" on public.profiles
+  for insert with check (auth.uid() = id);
+
 drop policy if exists "Own profile update" on public.profiles;
 create policy "Own profile update" on public.profiles
   for update using (auth.uid() = id);

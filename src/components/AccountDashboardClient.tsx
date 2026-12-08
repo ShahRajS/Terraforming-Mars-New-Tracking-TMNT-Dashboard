@@ -1,0 +1,372 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import { HexButton } from "@/components/HexButton";
+import { createBrowserSupabaseClient } from "@/lib/supabase/client";
+import type { UserProfile } from "@/lib/types";
+
+const TM_COLORS = [
+  "Red",
+  "Blue",
+  "Green",
+  "Yellow",
+  "Black",
+  "Purple",
+  "Orange",
+  "Pink",
+  "Bronze",
+];
+
+interface AccountDashboardClientProps {
+  profile: UserProfile;
+  email: string;
+  demoMode: boolean;
+  knownPlayers: string[];
+  knownCorps: string[];
+}
+
+export function AccountDashboardClient({
+  profile,
+  email,
+  demoMode,
+  knownPlayers,
+  knownCorps,
+}: AccountDashboardClientProps) {
+  const router = useRouter();
+
+  const [displayName, setDisplayName] = useState(profile.display_name);
+  const [linkedPlayerName, setLinkedPlayerName] = useState(
+    profile.linked_player_name ?? profile.display_name
+  );
+  const [favoriteColor, setFavoriteColor] = useState(profile.favorite_color ?? "");
+  const [favoriteCard, setFavoriteCard] = useState(profile.favorite_card ?? "");
+  const [favoriteCorp, setFavoriteCorp] = useState(profile.favorite_corporation ?? "");
+
+  const [savingProfile, setSavingProfile] = useState(false);
+  const [profileMsg, setProfileMsg] = useState<string | null>(null);
+  const [profileErr, setProfileErr] = useState<string | null>(null);
+
+  const [newPassword, setNewPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [savingPassword, setSavingPassword] = useState(false);
+  const [passwordMsg, setPasswordMsg] = useState<string | null>(null);
+  const [passwordErr, setPasswordErr] = useState<string | null>(null);
+
+  const [showAiComingSoon, setShowAiComingSoon] = useState(false);
+
+  async function handleSaveProfile(e: React.FormEvent) {
+    e.preventDefault();
+    setProfileErr(null);
+    setProfileMsg(null);
+
+    if (demoMode) {
+      setProfileErr("Demo mode: connect Supabase to persist account preferences.");
+      return;
+    }
+
+    setSavingProfile(true);
+    try {
+      const res = await fetch("/api/profile", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          display_name: displayName,
+          linked_player_name: linkedPlayerName,
+          favorite_color: favoriteColor,
+          favorite_card: favoriteCard,
+          favorite_corporation: favoriteCorp,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setProfileErr(data.error || "Could not update profile.");
+        return;
+      }
+      setProfileMsg("Profile saved. Your favorite corporation is now your default on the dashboard.");
+      router.refresh();
+    } catch (err) {
+      setProfileErr(err instanceof Error ? err.message : "Failed to save profile.");
+    } finally {
+      setSavingProfile(false);
+    }
+  }
+
+  async function handleUpdatePassword(e: React.FormEvent) {
+    e.preventDefault();
+    setPasswordErr(null);
+    setPasswordMsg(null);
+
+    if (demoMode) {
+      setPasswordErr("Demo mode: connect Supabase to change account passwords.");
+      return;
+    }
+
+    if (newPassword.length < 8) {
+      setPasswordErr("New password must be at least 8 characters.");
+      return;
+    }
+
+    const supabase = createBrowserSupabaseClient();
+    if (!supabase) {
+      setPasswordErr("Supabase client is unavailable.");
+      return;
+    }
+
+    setSavingPassword(true);
+    try {
+      const { error } = await supabase.auth.updateUser({ password: newPassword });
+      if (error) {
+        setPasswordErr(error.message);
+        return;
+      }
+      setNewPassword("");
+      setPasswordMsg("Password updated.");
+    } catch (err) {
+      setPasswordErr(err instanceof Error ? err.message : "Failed to update password.");
+    } finally {
+      setSavingPassword(false);
+    }
+  }
+
+  return (
+    <div className="space-y-8">
+      {/* AI Playstyle Breakdown Placeholder */}
+      <section className="rounded bg-panel p-6">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <h2 className="num m-0 text-[34px] leading-none text-ink">AI playstyle breakdown</h2>
+            <p className="mt-1.5 max-w-xl text-sm text-ink-soft">
+              Generate a personalized analysis of your Terraforming Mars tendencies from your
+              recorded games, VP clusters, and full .txt logs.
+            </p>
+          </div>
+          <HexButton onClick={() => setShowAiComingSoon(true)}>
+            Ask AI for playstyle breakdown
+          </HexButton>
+        </div>
+
+        {showAiComingSoon && (
+          <div
+            role="status"
+            className="mt-5 rounded border border-accent bg-oxide p-5"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="num text-[26px] leading-none text-accent">[Coming Soon]</span>
+              <button
+                type="button"
+                onClick={() => setShowAiComingSoon(false)}
+                className="cursor-pointer text-xs font-semibold text-muted hover:text-ink"
+              >
+                Dismiss
+              </button>
+            </div>
+            <p className="mt-2 text-sm text-ink-soft">
+              AI playstyle breakdowns are coming soon. Once enabled, this will analyze your TR vs.
+              card-engine balance, milestone and award timing, corporation win-rate fit, and
+              take-that tendencies across all uploaded games.
+            </p>
+          </div>
+        )}
+      </section>
+
+      {/* Profile & Favorites Form + Security / Password Form */}
+      <div className="grid gap-6 lg:grid-cols-12">
+        <section className="rounded bg-panel p-6 lg:col-span-7">
+          <h2 className="num m-0 mb-5 text-[34px] leading-none text-ink">
+            Profile and Terraforming Mars favorites
+          </h2>
+
+          {profileErr && (
+            <div role="alert" className="mb-4 rounded border border-accent bg-oxide p-3.5 text-sm text-ink">
+              {profileErr}
+            </div>
+          )}
+          {profileMsg && (
+            <div
+              role="status"
+              className="mb-4 rounded border border-vp-greenery bg-oxide p-3.5 text-sm text-ink"
+            >
+              {profileMsg}
+            </div>
+          )}
+
+          <form onSubmit={handleSaveProfile} className="space-y-4">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div>
+                <label htmlFor="acc-name" className="mb-1 block text-sm font-semibold text-ink">
+                  Display name
+                </label>
+                <input
+                  id="acc-name"
+                  type="text"
+                  required
+                  minLength={2}
+                  value={displayName}
+                  onChange={(e) => setDisplayName(e.target.value)}
+                  className="field-input"
+                />
+              </div>
+              <div>
+                <label
+                  htmlFor="acc-player-name"
+                  className="mb-1 block text-sm font-semibold text-ink"
+                >
+                  In-game player name
+                </label>
+                <input
+                  id="acc-player-name"
+                  type="text"
+                  list="known-players-list"
+                  value={linkedPlayerName}
+                  onChange={(e) => setLinkedPlayerName(e.target.value)}
+                  placeholder="Matches your name on screenshots"
+                  className="field-input"
+                />
+                <datalist id="known-players-list">
+                  {knownPlayers.map((p) => (
+                    <option key={p} value={p} />
+                  ))}
+                </datalist>
+              </div>
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-3">
+              <div>
+                <label htmlFor="acc-color" className="mb-1 block text-sm font-semibold text-ink">
+                  Favorite color
+                </label>
+                <select
+                  id="acc-color"
+                  value={favoriteColor}
+                  onChange={(e) => setFavoriteColor(e.target.value)}
+                  className="field-input"
+                >
+                  <option value="">Select color</option>
+                  {TM_COLORS.map((c) => (
+                    <option key={c} value={c}>
+                      {c}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label htmlFor="acc-card" className="mb-1 block text-sm font-semibold text-ink">
+                  Favorite card
+                </label>
+                <input
+                  id="acc-card"
+                  type="text"
+                  value={favoriteCard}
+                  onChange={(e) => setFavoriteCard(e.target.value)}
+                  placeholder="Earth Catapult"
+                  className="field-input"
+                />
+              </div>
+
+              <div>
+                <label htmlFor="acc-corp" className="mb-1 block text-sm font-semibold text-ink">
+                  Favorite corporation
+                </label>
+                <input
+                  id="acc-corp"
+                  type="text"
+                  list="known-corps-list"
+                  value={favoriteCorp}
+                  onChange={(e) => setFavoriteCorp(e.target.value)}
+                  placeholder="Polaris"
+                  className="field-input"
+                />
+                <datalist id="known-corps-list">
+                  {knownCorps.map((c) => (
+                    <option key={c} value={c} />
+                  ))}
+                </datalist>
+              </div>
+            </div>
+
+            <p className="text-xs text-muted">
+              Your favorite corporation appears under your name in the dashboard average VP hex
+              breakdown.
+            </p>
+
+            <div className="pt-2">
+              <HexButton type="submit" disabled={savingProfile}>
+                {savingProfile ? "Saving..." : "Save profile"}
+              </HexButton>
+            </div>
+          </form>
+        </section>
+
+        <section className="rounded bg-panel p-6 lg:col-span-5 space-y-5">
+          <div>
+            <h2 className="num m-0 text-[34px] leading-none text-ink">Account security</h2>
+            <p className="mt-1.5 text-sm text-muted">Signed in as {email || "Demo account"}</p>
+          </div>
+
+          {passwordErr && (
+            <div role="alert" className="rounded border border-accent bg-oxide p-3.5 text-sm text-ink">
+              {passwordErr}
+            </div>
+          )}
+          {passwordMsg && (
+            <div
+              role="status"
+              className="rounded border border-vp-greenery bg-oxide p-3.5 text-sm text-ink"
+            >
+              {passwordMsg}
+            </div>
+          )}
+
+          <form onSubmit={handleUpdatePassword} className="space-y-4">
+            <div>
+              <div className="mb-1 flex items-center justify-between">
+                <label htmlFor="acc-new-pw" className="text-sm font-semibold text-ink">
+                  New password
+                </label>
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((s) => !s)}
+                  className="cursor-pointer text-xs font-semibold text-muted hover:text-accent"
+                >
+                  {showPassword ? "Hide password" : "Show password"}
+                </button>
+              </div>
+              <span id="acc-pw-hint" className="mb-1.5 block text-xs text-muted">
+                At least 8 characters.
+              </span>
+              <input
+                id="acc-new-pw"
+                type={showPassword ? "text" : "password"}
+                autoComplete="new-password"
+                minLength={8}
+                required
+                aria-describedby="acc-pw-hint"
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+                className="field-input"
+              />
+            </div>
+
+            <HexButton type="submit" disabled={savingPassword}>
+              {savingPassword ? "Updating..." : "Update password"}
+            </HexButton>
+          </form>
+
+          {linkedPlayerName && (
+            <div className="border-t border-line pt-4 text-sm">
+              <Link
+                href={`/players/${encodeURIComponent(linkedPlayerName)}`}
+                className="font-semibold text-accent transition-colors hover:text-ink"
+              >
+                View full public player page for {linkedPlayerName}
+              </Link>
+            </div>
+          )}
+        </section>
+      </div>
+    </div>
+  );
+}

@@ -123,3 +123,12 @@ export interface PlayerAliasRow {
   alias: string;
   canonical_name: string;
 }
+
+export interface UserProfile {
+  id: string;
+  display_name: string;
+  linked_player_name: string | null;
+  favorite_color: string | null;
+  favorite_card: string | null;
+  favorite_corporation: string | null;
+}

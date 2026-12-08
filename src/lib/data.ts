@@ -2,7 +2,7 @@ import { normalizeGamesWithAliases } from "./analytics";
 import { DEMO_ALIASES, getDemoGames } from "./demo-data";
 import { isSupabaseConfigured } from "./supabase/config";
 import { createServerSupabaseClient } from "./supabase/server";
-import type { GamePlayerRow, GameRecord, ParsedGameLog, PlayerAliasRow } from "./types";
+import type { GamePlayerRow, GameRecord, ParsedGameLog, PlayerAliasRow, UserProfile } from "./types";
 
 export interface AuthSessionInfo {
   user: {
@@ -126,4 +126,77 @@ export async function fetchGameById(id: string): Promise<{
   const { games, demoMode } = await fetchAllGames();
   const game = games.find((g) => g.id === id) ?? null;
   return { game, demoMode };
+}
+
+export async function fetchAllProfiles(): Promise<UserProfile[]> {
+  if (!isSupabaseConfigured()) {
+    return [
+      {
+        id: "demo-user",
+        display_name: "Raj",
+        linked_player_name: "Raj",
+        favorite_color: "Purple",
+        favorite_card: "Earth Catapult",
+        favorite_corporation: "Morning Star Inc.",
+      },
+    ];
+  }
+
+  const supabase = await createServerSupabaseClient();
+  if (!supabase) return [];
+
+  const { data, error } = await supabase
+    .from("profiles")
+    .select("id, display_name, linked_player_name, favorite_color, favorite_card, favorite_corporation");
+
+  if (error || !data) {
+    // Graceful fallback if migration_account_profiles.sql hasn't been run yet
+    const fallback = await supabase.from("profiles").select("id, display_name");
+    if (fallback.error || !fallback.data) return [];
+    return fallback.data.map((r) => ({
+      id: r.id as string,
+      display_name: r.display_name as string,
+      linked_player_name: null,
+      favorite_color: null,
+      favorite_card: null,
+      favorite_corporation: null,
+    }));
+  }
+
+  return data.map((r) => ({
+    id: r.id as string,
+    display_name: r.display_name as string,
+    linked_player_name: (r.linked_player_name as string | null) ?? null,
+    favorite_color: (r.favorite_color as string | null) ?? null,
+    favorite_card: (r.favorite_card as string | null) ?? null,
+    favorite_corporation: (r.favorite_corporation as string | null) ?? null,
+  }));
+}
+
+export async function fetchCurrentUserProfile(): Promise<UserProfile | null> {
+  const session = await getAuthSession();
+  if (session.demoMode) {
+    return {
+      id: "demo-user",
+      display_name: "Raj",
+      linked_player_name: "Raj",
+      favorite_color: "Purple",
+      favorite_card: "Earth Catapult",
+      favorite_corporation: "Morning Star Inc.",
+    };
+  }
+  if (!session.user) return null;
+
+  const profiles = await fetchAllProfiles();
+  const found = profiles.find((p) => p.id === session.user!.id);
+  if (found) return found;
+
+  return {
+    id: session.user.id,
+    display_name: session.user.displayName,
+    linked_player_name: session.user.displayName,
+    favorite_color: null,
+    favorite_card: null,
+    favorite_corporation: null,
+  };
 }

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { useId } from "react";
+import { useId, type CSSProperties } from "react";
 import {
   buildClusterAriaLabel,
   computeVpHexCounts,
@@ -16,7 +16,13 @@ export interface HexClusterPlayer {
   href?: string;
 }
 
-function SingleHexCluster({ player }: { player: HexClusterPlayer }) {
+function SingleHexCluster({
+  player,
+  decorative = false,
+}: {
+  player: HexClusterPlayer;
+  decorative?: boolean;
+}) {
   const polyId = useId();
   const counts = computeVpHexCounts(player.vp);
   const layout = layoutHexCluster(counts);
@@ -31,8 +37,9 @@ function SingleHexCluster({ player }: { player: HexClusterPlayer }) {
       <svg
         viewBox={`0 0 ${layout.viewBoxWidth} ${layout.viewBoxHeight}`}
         width={220}
-        role="img"
-        aria-label={ariaLabel}
+        role={decorative ? undefined : "img"}
+        aria-label={decorative ? undefined : ariaLabel}
+        aria-hidden={decorative ? true : undefined}
         className="block h-auto w-[220px]"
       >
         <defs>
@@ -50,6 +57,7 @@ function SingleHexCluster({ player }: { player: HexClusterPlayer }) {
           <span className="num text-[40px] leading-none text-ink">{displayVp}</span>
           <Link
             href={profileHref}
+            tabIndex={decorative ? -1 : undefined}
             className="font-semibold text-ink transition-colors hover:text-accent"
           >
             {player.name}
@@ -66,32 +74,62 @@ function SingleHexCluster({ player }: { player: HexClusterPlayer }) {
 export function HexClusterChart({
   players,
   showLegend = false,
+  marquee = false,
   className = "",
 }: {
   players: HexClusterPlayer[];
   showLegend?: boolean;
+  marquee?: boolean;
   className?: string;
 }) {
   if (players.length === 0) return null;
 
-  const scrollable = players.length > 3;
+  const useMarquee = marquee && players.length > 1;
+  const scrollable = !useMarquee && players.length > 3;
+  const marqueeStyle = {
+    "--marquee-duration": `${Math.max(18, players.length * 7)}s`,
+  } as CSSProperties;
 
   return (
     <div className={className}>
-      <div
-        className={
-          scrollable
-            ? "flex items-end gap-8 overflow-x-auto pb-2"
-            : "flex flex-wrap items-end justify-center gap-8"
-        }
-        tabIndex={scrollable ? 0 : undefined}
-        role={scrollable ? "region" : undefined}
-        aria-label={scrollable ? "Player victory point hex clusters" : undefined}
-      >
-        {players.map((player) => (
-          <SingleHexCluster key={player.name} player={player} />
-        ))}
-      </div>
+      {useMarquee ? (
+        <div
+          className="hex-marquee-viewport pb-2"
+          role="region"
+          aria-label="Player victory point hex clusters"
+        >
+          <div className="hex-marquee-track" style={marqueeStyle}>
+            <div className="flex shrink-0 items-end gap-8 pr-8">
+              {players.map((player) => (
+                <SingleHexCluster key={`a-${player.name}`} player={player} />
+              ))}
+            </div>
+            <div
+              className="hex-marquee-duplicate flex shrink-0 items-end gap-8 pr-8"
+              aria-hidden="true"
+            >
+              {players.map((player) => (
+                <SingleHexCluster key={`b-${player.name}`} player={player} decorative />
+              ))}
+            </div>
+          </div>
+        </div>
+      ) : (
+        <div
+          className={
+            scrollable
+              ? "flex items-end gap-8 overflow-x-auto pb-2"
+              : "flex flex-wrap items-end justify-center gap-8"
+          }
+          tabIndex={scrollable ? 0 : undefined}
+          role={scrollable ? "region" : undefined}
+          aria-label={scrollable ? "Player victory point hex clusters" : undefined}
+        >
+          {players.map((player) => (
+            <SingleHexCluster key={player.name} player={player} />
+          ))}
+        </div>
+      )}
       {showLegend && <VPLegend className="mt-8" />}
     </div>
   );

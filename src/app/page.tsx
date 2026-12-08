@@ -6,17 +6,28 @@ import { HexRecordRow, type HexRecordItem } from "@/components/HexRecord";
 import { LeaderboardTable } from "@/components/LeaderboardTable";
 import { VPLegend } from "@/components/VPLegend";
 import { computeLeaderboard, computeRecords, type LeaderboardEntry } from "@/lib/analytics";
-import { fetchAllGames } from "@/lib/data";
+import { fetchAllGames, fetchAllProfiles } from "@/lib/data";
 import type { VpSourceKey } from "@/lib/hex-utils";
-import type { GameRecord } from "@/lib/types";
+import type { GameRecord, UserProfile } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
-function derivePlayerLatestCorp(games: GameRecord[], playerName: string): string {
+function derivePlayerCorpLabel(
+  games: GameRecord[],
+  profiles: UserProfile[],
+  playerName: string
+): string {
+  const lower = playerName.toLowerCase();
+  const profile = profiles.find(
+    (p) =>
+      p.favorite_corporation &&
+      ((p.linked_player_name && p.linked_player_name.toLowerCase() === lower) ||
+        p.display_name.toLowerCase() === lower)
+  );
+  if (profile?.favorite_corporation) return profile.favorite_corporation;
+
   for (const g of games) {
-    const match = g.players.find(
-      (p) => p.player_name.toLowerCase() === playerName.toLowerCase()
-    );
+    const match = g.players.find((p) => p.player_name.toLowerCase() === lower);
     if (match && match.corporation) return match.corporation;
   }
   return "";
@@ -94,7 +105,7 @@ function mapRecordToHex(
 }
 
 export default async function HomePage() {
-  const { games } = await fetchAllGames();
+  const [{ games }, profiles] = await Promise.all([fetchAllGames(), fetchAllProfiles()]);
   const leaderboard = computeLeaderboard(games);
   const records = computeRecords(games);
 
@@ -132,7 +143,7 @@ export default async function HomePage() {
 
   const clusterPlayers: HexClusterPlayer[] = leaderboard.map((entry) => ({
     name: entry.name,
-    corporation: derivePlayerLatestCorp(games, entry.name),
+    corporation: derivePlayerCorpLabel(games, profiles, entry.name),
     totalVp: entry.games === 1 ? Math.round(entry.avgScore) : Number(entry.avgScore.toFixed(1)),
     vp: {
       tr: entry.avgTr,
@@ -183,9 +194,9 @@ export default async function HomePage() {
               </div>
             </div>
 
-            {/* Right column: HexClusterChart */}
+            {/* Right column: HexClusterChart (slow infinite loop marquee) */}
             <div className="min-w-0 flex-[1_1_520px]">
-              <HexClusterChart players={clusterPlayers} />
+              <HexClusterChart players={clusterPlayers} marquee />
             </div>
           </div>
 

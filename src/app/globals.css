@@ -278,7 +278,43 @@
   color: #F0A080;
 }
 
+/* Slow continuous infinite marquee for dashboard HexClusterChart */
+@keyframes hex-marquee-scroll {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+.hex-marquee-viewport {
+  overflow: hidden;
+  max-inline-size: 100%;
+}
+
+.hex-marquee-track {
+  display: flex;
+  align-items: flex-end;
+  width: max-content;
+  animation: hex-marquee-scroll var(--marquee-duration, 28s) linear infinite;
+}
+
+.hex-marquee-viewport:hover .hex-marquee-track,
+.hex-marquee-viewport:focus-within .hex-marquee-track {
+  animation-play-state: paused;
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .hex-marquee-viewport {
+    overflow-x: auto;
+  }
+  .hex-marquee-track {
+    animation: none;
+  }
+  .hex-marquee-duplicate {
+    display: none;
+  }
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
