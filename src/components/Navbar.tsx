@@ -56,7 +56,7 @@ export function Navbar({ user }: NavbarProps) {
 
       <nav
         aria-label="Primary"
-        className="order-3 flex w-full flex-wrap items-center gap-x-7 gap-y-1 lg:order-none lg:w-auto lg:flex-1"
+        className="order-3 flex w-full flex-wrap items-center gap-x-7 gap-y-2 lg:order-none lg:w-auto lg:flex-1"
       >
         {NAV_LINKS.map(({ href, label }) => {
           const active = href === "/" ? pathname === "/" : pathname.startsWith(href);
@@ -75,6 +75,14 @@ export function Navbar({ user }: NavbarProps) {
             </Link>
           );
         })}
+        <a
+          href="https://terraforming-mars.herokuapp.com/new-game"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="hex-glow-wrap"
+        >
+          <span className="hex-glow-fill">Begin Terraforming</span>
+        </a>
       </nav>
 
       <div className="ml-auto flex flex-wrap items-center gap-x-6 gap-y-2">

@@ -124,6 +124,45 @@
   cursor: not-allowed;
 }
 
+/* Slowly glowing elongated orange hexagon CTA ("Begin Terraforming") */
+@keyframes hex-glow-pulse {
+  0%, 100% {
+    filter: drop-shadow(0 0 4px rgba(224, 105, 58, 0.35));
+  }
+  50% {
+    filter: drop-shadow(0 0 14px rgba(224, 105, 58, 0.85));
+  }
+}
+
+.hex-glow-wrap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  text-decoration: none;
+  animation: hex-glow-pulse 2.8s ease-in-out infinite;
+}
+
+.hex-glow-fill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  padding: 0.5rem 1.75rem;
+  background-color: var(--accent-dust);
+  color: var(--bg-oxide);
+  font-weight: 600;
+  font-size: 0.9375rem;
+  white-space: nowrap;
+  clip-path: polygon(14px 0, calc(100% - 14px) 0, 100% 50%, calc(100% - 14px) 100%, 14px 100%, 0 50%);
+  transition: background-color 150ms ease;
+}
+
+.hex-glow-wrap:hover .hex-glow-fill,
+.hex-glow-wrap:focus-visible .hex-glow-fill {
+  background-color: #EA7A4E;
+}
+
 /* HexRecord flat-top interlocking zigzag */
 .hexrec-slot {
   width: 200px;
