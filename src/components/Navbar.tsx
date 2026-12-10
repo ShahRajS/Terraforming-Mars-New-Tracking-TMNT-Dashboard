@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import { CommandPalette, type CommandPaletteGameItem } from "@/components/CommandPalette";
 import { HexButtonLink } from "@/components/HexButton";
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
 
@@ -13,6 +14,11 @@ interface NavbarProps {
     emailVerified: boolean;
   } | null;
   demoMode: boolean;
+  searchIndex?: {
+    players: string[];
+    corporations: string[];
+    games: CommandPaletteGameItem[];
+  };
 }
 
 const NAV_LINKS = [
@@ -20,9 +26,10 @@ const NAV_LINKS = [
   { href: "/games", label: "Games" },
   { href: "/players", label: "Players" },
   { href: "/corporations", label: "Corporations" },
+  { href: "/cards", label: "Cards" },
 ];
 
-export function Navbar({ user }: NavbarProps) {
+export function Navbar({ user, searchIndex }: NavbarProps) {
   const pathname = usePathname();
   const router = useRouter();
 
@@ -85,7 +92,14 @@ export function Navbar({ user }: NavbarProps) {
         </a>
       </nav>
 
-      <div className="ml-auto flex flex-wrap items-center gap-x-6 gap-y-2">
+      <div className="ml-auto flex flex-wrap items-center gap-x-5 gap-y-2">
+        {searchIndex && (
+          <CommandPalette
+            players={searchIndex.players}
+            corporations={searchIndex.corporations}
+            games={searchIndex.games}
+          />
+        )}
         {user ? (
           <div className="flex items-center gap-5">
             <Link

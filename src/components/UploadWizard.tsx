@@ -23,11 +23,14 @@ export function UploadWizard({ demoMode }: UploadWizardProps) {
   const [logFindings, setLogFindings] = useState<LogThreatFinding[]>([]);
   const [logScannedClean, setLogScannedClean] = useState(false);
 
-  const [extractMode, setExtractMode] = useState<"local" | "gemini" | null>(null);
+  const [extractMode, setExtractMode] = useState<"local" | "gemini" | "heroku" | null>(null);
   const [progressText, setProgressText] = useState<string | null>(null);
   const [methodBadge, setMethodBadge] = useState<string | null>(null);
   const [publishing, setPublishing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [herokuInput, setHerokuInput] = useState("");
+  const [herokuWarnings, setHerokuWarnings] = useState<string[]>([]);
+  const [leagueTag, setLeagueTag] = useState("");
 
   const [extracted, setExtracted] = useState<ExtractedGame | null>(null);
   const [logSummary, setLogSummary] = useState<ParsedGameLog | null>(null);
@@ -211,6 +214,74 @@ export function UploadWizard({ demoMode }: UploadWizardProps) {
       setExtractMode(null);
       setProgressText(null);
     }
+  }
+
+  async function handleHerokuImport() {
+    const trimmed = herokuInput.trim();
+    if (!trimmed) {
+      setError("Paste a terraforming-mars.herokuapp.com game URL or game ID first.");
+      return;
+    }
+    setError(null);
+    setHerokuWarnings([]);
+    setExtractMode("heroku");
+    setProgressText("Fetching game from Heroku API...");
+    try {
+      const { summary: parsedLog, blocked } = await parseOptionalLogClientSide();
+      if (blocked) return;
+
+      const res = await fetch("/api/heroku-import", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ input: trimmed }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error || "Could not import game from Heroku.");
+        return;
+      }
+
+      setExtracted(data.game);
+      setLogSummary(parsedLog);
+      setHerokuWarnings(Array.isArray(data.warnings) ? data.warnings : []);
+      setMethodBadge(`Heroku API import (${data.herokuGameId || trimmed})`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Network error while contacting Heroku import.");
+    } finally {
+      setExtractMode(null);
+      setProgressText(null);
+    }
+  }
+
+  function toggleNoteTag(tag: string) {
+    setNotes((prev) => {
+      const parts = prev
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean);
+      const existsIdx = parts.findIndex((p) => p.toLowerCase() === tag.toLowerCase());
+      if (existsIdx >= 0) {
+        parts.splice(existsIdx, 1);
+      } else {
+        parts.push(tag);
+      }
+      return parts.join(", ");
+    });
+  }
+
+  function applyLeagueTag(raw: string) {
+    setLeagueTag(raw);
+    const cleaned = raw.trim().replace(/[\[\]]/g, "");
+    setNotes((prev) => {
+      const withoutLeague = prev
+        .split(",")
+        .map((s) => s.trim())
+        .filter((s) => s && !/^\[League:.*\]$/i.test(s));
+      if (cleaned) {
+        withoutLeague.push(`[League: ${cleaned}]`);
+      }
+      return withoutLeague.join(", ");
+    });
   }
 
   async function handleManualEntry() {
@@ -523,9 +594,47 @@ export function UploadWizard({ demoMode }: UploadWizardProps) {
         </div>
 
         <p className="text-sm text-muted">
-          Read locally runs deterministic OCR in your browser with no API quota. Attach the
-          optional .txt log to verify player names, corporations, milestones, and greenery counts.
+          Read locally runs deterministic OCR + VP curve sampling in your browser with no API quota.
+          Attach the optional .txt log to verify player names, corporations, milestones, and greenery
+          counts.
         </p>
+
+        {/* Optional Heroku Game ID / URL Import */}
+        <div className="rounded border border-line bg-oxide p-4 space-y-2.5">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <label htmlFor="heroku-import-input" className="text-sm font-semibold text-ink">
+              Or import from Heroku Game ID / URL (optional)
+            </label>
+            <span className="text-xs text-muted">
+              Works while the game is still in terraforming-mars.herokuapp.com memory
+            </span>
+          </div>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <input
+              id="heroku-import-input"
+              type="text"
+              value={herokuInput}
+              onChange={(e) => setHerokuInput(e.target.value)}
+              placeholder="https://terraforming-mars.herokuapp.com/game?id=g1234abcd5678 or g1234abcd5678"
+              className="field-input flex-1 min-w-[240px] text-sm"
+            />
+            <button
+              type="button"
+              disabled={!herokuInput.trim() || busy}
+              onClick={handleHerokuImport}
+              className="inline-flex min-h-[44px] cursor-pointer items-center rounded border border-line bg-panel px-4 py-2 text-sm font-semibold text-ink transition-colors hover:border-accent hover:text-accent disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {extractMode === "heroku" ? "Importing..." : "Import from Heroku"}
+            </button>
+          </div>
+          {herokuWarnings.length > 0 && (
+            <ul className="list-disc space-y-0.5 pl-5 text-xs text-ink-soft">
+              {herokuWarnings.map((w, i) => (
+                <li key={i}>{w}</li>
+              ))}
+            </ul>
+          )}
+        </div>
       </section>
 
       {/* Step 2: Review & Edit Extracted Data */}
@@ -771,19 +880,83 @@ export function UploadWizard({ demoMode }: UploadWizardProps) {
             </div>
           )}
 
-          <div>
-            <label htmlFor="notes-input" className="mb-1 block text-sm text-ink-soft">
-              Game notes (optional)
-            </label>
-            <input
-              id="notes-input"
-              type="text"
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-              placeholder="Hellas map, Prelude, Colonies, Venus"
-              className="field-input"
-            />
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-xs font-semibold uppercase tracking-wide text-muted">Map:</span>
+              {["Tharsis", "Hellas", "Elysium", "Amazonis", "Vastitas"].map((mapName) => {
+                const active = notes.toLowerCase().includes(mapName.toLowerCase());
+                return (
+                  <button
+                    key={mapName}
+                    type="button"
+                    onClick={() => toggleNoteTag(mapName)}
+                    className={`min-h-[30px] cursor-pointer rounded border px-2.5 text-xs font-semibold transition-colors ${
+                      active
+                        ? "border-accent bg-accent text-oxide"
+                        : "border-line bg-oxide text-ink-soft hover:border-accent hover:text-ink"
+                    }`}
+                  >
+                    {mapName}
+                  </button>
+                );
+              })}
+              <span className="ml-2 text-xs font-semibold uppercase tracking-wide text-muted">
+                Expansions:
+              </span>
+              {["Prelude", "Venus", "Colonies", "Turmoil", "Promo"].map((exp) => {
+                const active = notes.toLowerCase().includes(exp.toLowerCase());
+                return (
+                  <button
+                    key={exp}
+                    type="button"
+                    onClick={() => toggleNoteTag(exp)}
+                    className={`min-h-[30px] cursor-pointer rounded border px-2.5 text-xs font-semibold transition-colors ${
+                      active
+                        ? "border-accent bg-accent text-oxide"
+                        : "border-line bg-oxide text-ink-soft hover:border-accent hover:text-ink"
+                    }`}
+                  >
+                    {exp}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-3">
+              <div className="sm:col-span-2">
+                <label htmlFor="notes-input" className="mb-1 block text-sm text-ink-soft">
+                  Game notes (optional)
+                </label>
+                <input
+                  id="notes-input"
+                  type="text"
+                  value={notes}
+                  onChange={(e) => setNotes(e.target.value)}
+                  placeholder="Hellas, Prelude, Colonies, [League: Spring 2026]"
+                  className="field-input"
+                />
+              </div>
+              <div>
+                <label htmlFor="league-tag-input" className="mb-1 block text-sm text-ink-soft">
+                  League tag (optional)
+                </label>
+                <input
+                  id="league-tag-input"
+                  type="text"
+                  value={leagueTag}
+                  onChange={(e) => applyLeagueTag(e.target.value)}
+                  placeholder="Spring 2026"
+                  className="field-input"
+                />
+              </div>
+            </div>
           </div>
+
+          {!screenshotFile && (
+            <p className="text-sm text-muted">
+              Attach a standings screenshot in Step 1 above before publishing this imported game.
+            </p>
+          )}
 
           <div className="flex flex-wrap items-center justify-end gap-4 pt-2">
             <button
@@ -797,7 +970,7 @@ export function UploadWizard({ demoMode }: UploadWizardProps) {
             >
               Reset
             </button>
-            <HexButton disabled={publishing} onClick={handlePublish}>
+            <HexButton disabled={publishing || !screenshotFile} onClick={handlePublish}>
               {publishing ? "Publishing..." : "Publish game"}
             </HexButton>
           </div>

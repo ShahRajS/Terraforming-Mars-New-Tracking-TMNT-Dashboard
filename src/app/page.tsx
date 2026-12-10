@@ -1,4 +1,8 @@
 import Link from "next/link";
+import { Suspense } from "react";
+import { DashboardFilters, type FormatFilter, type SeasonFilter } from "@/components/DashboardFilters";
+import { EloHistoryChart } from "@/components/EloHistoryChart";
+import { ExportButtons } from "@/components/ExportButtons";
 import { HexButtonLink } from "@/components/HexButton";
 import { HexClusterChart, type HexClusterPlayer } from "@/components/HexClusterChart";
 import { HexMesh } from "@/components/HexMesh";
@@ -104,8 +108,77 @@ function mapRecordToHex(
   };
 }
 
-export default async function HomePage() {
-  const [{ games }, profiles] = await Promise.all([fetchAllGames(), fetchAllProfiles()]);
+function extractLeagueTags(games: GameRecord[]): string[] {
+  const seen = new Map<string, string>();
+  for (const g of games) {
+    if (!g.notes) continue;
+    const bracketMatches = g.notes.matchAll(/\[League:\s*([^\]]+)\]/gi);
+    for (const m of bracketMatches) {
+      const val = m[1].trim();
+      if (val && !seen.has(val.toLowerCase())) seen.set(val.toLowerCase(), val);
+    }
+    const hashMatches = g.notes.matchAll(/(?:^|\s)#([A-Za-z0-9][A-Za-z0-9_-]{1,30})/g);
+    for (const m of hashMatches) {
+      const val = m[1].trim();
+      if (val && !seen.has(val.toLowerCase())) seen.set(val.toLowerCase(), val);
+    }
+  }
+  return Array.from(seen.values()).sort((a, b) => a.localeCompare(b));
+}
+
+function filterDashboardGames(
+  games: GameRecord[],
+  season: SeasonFilter,
+  format: FormatFilter,
+  league: string
+): GameRecord[] {
+  const now = Date.now();
+  const leagueLower = league.trim().toLowerCase();
+
+  return games.filter((g) => {
+    if (season === "30d") {
+      const ts = new Date(g.played_at).getTime();
+      if (Number.isFinite(ts) && now - ts > 30 * 24 * 60 * 60 * 1000) return false;
+    } else if (season === "90d") {
+      const ts = new Date(g.played_at).getTime();
+      if (Number.isFinite(ts) && now - ts > 90 * 24 * 60 * 60 * 1000) return false;
+    } else if (season === "2026") {
+      if (!g.played_at.startsWith("2026")) return false;
+    }
+
+    if (format === "2p" && g.players.length !== 2) return false;
+    if (format === "3p+" && g.players.length < 3) return false;
+
+    if (leagueLower) {
+      const notes = (g.notes ?? "").toLowerCase();
+      if (!notes.includes(leagueLower)) return false;
+    }
+
+    return true;
+  });
+}
+
+export default async function HomePage({
+  searchParams,
+}: {
+  searchParams: Promise<{ season?: string; format?: string; league?: string }>;
+}) {
+  const [params, { games: allGames }, profiles] = await Promise.all([
+    searchParams,
+    fetchAllGames(),
+    fetchAllProfiles(),
+  ]);
+
+  const season: SeasonFilter =
+    params.season === "30d" || params.season === "90d" || params.season === "2026"
+      ? params.season
+      : "all";
+  const format: FormatFilter =
+    params.format === "2p" || params.format === "3p+" ? params.format : "all";
+  const league = (params.league ?? "").trim();
+
+  const availableLeagues = extractLeagueTags(allGames);
+  const games = filterDashboardGames(allGames, season, format, league);
   const leaderboard = computeLeaderboard(games);
   const records = computeRecords(games);
 
@@ -117,7 +190,7 @@ export default async function HomePage() {
       : "0.0";
   const highScore = records.find((r) => r.label === "Highest Score");
 
-  if (totalGames === 0) {
+  if (allGames.length === 0) {
     return (
       <section className="relative overflow-hidden">
         <HexMesh />
@@ -204,69 +277,110 @@ export default async function HomePage() {
         </div>
       </section>
 
-      {/* Standings */}
-      <section className="mx-auto max-w-[1360px] px-5 pb-12 pt-6 sm:px-14">
-        <div className="mb-5 flex flex-wrap items-baseline justify-between gap-4">
-          <h2 id="leaderboard-heading" className="num m-0 text-[40px] leading-none text-ink">
-            Standings
-          </h2>
-          <Link
-            href="/players"
-            className="inline-flex min-h-[44px] items-center text-base font-semibold text-accent transition-colors hover:text-ink"
-          >
-            Compare H2H
-          </Link>
-        </div>
-        <LeaderboardTable entries={leaderboard} />
+      {/* Dashboard Filters */}
+      <section className="mx-auto max-w-[1360px] px-5 pb-4 pt-2 sm:px-14">
+        <Suspense fallback={null}>
+          <DashboardFilters
+            leagues={availableLeagues}
+            totalCount={allGames.length}
+            filteredCount={games.length}
+          />
+        </Suspense>
       </section>
 
-      {/* Hall of records */}
-      {hexRecords.length > 0 && (
-        <section className="mx-auto max-w-[1360px] px-5 pb-14 pt-6 sm:px-14">
-          <h2 className="num m-0 mb-6 text-[40px] leading-none text-ink">Hall of records</h2>
-          <HexRecordRow items={hexRecords} />
+      {totalGames === 0 ? (
+        <section className="mx-auto max-w-[1360px] px-5 pb-16 pt-4 sm:px-14">
+          <div className="rounded border border-line bg-panel p-8 text-center">
+            <h2 className="num m-0 text-[34px] leading-none text-ink">
+              No games match the active filters
+            </h2>
+            <p className="mt-2 text-sm text-muted">
+              Try resetting the season, table size, or league filter above to view all{" "}
+              {allGames.length} logged games.
+            </p>
+          </div>
         </section>
-      )}
-
-      {/* Recent games */}
-      <section className="mx-auto max-w-[1360px] px-5 pb-14 sm:px-14">
-        <div className="mb-5 flex flex-wrap items-baseline justify-between gap-4">
-          <h2 className="num m-0 text-[40px] leading-none text-ink">Recent games</h2>
-          <Link
-            href="/games"
-            className="inline-flex min-h-[44px] items-center text-base font-semibold text-accent transition-colors hover:text-ink"
-          >
-            View all games
-          </Link>
-        </div>
-
-        <div className="space-y-3">
-          {games.slice(0, 6).map((g) => {
-            const logLabel = g.log_summary ? "Full log" : "Screenshot only";
-            return (
-              <div key={g.id} className="game-row-slot">
-                <Link href={`/games/${g.id}`} className="game-row-link">
-                  <span className="text-muted tabular-nums">{g.played_at.slice(0, 10)}</span>
-                  <span className="text-ink">
-                    {logLabel}, {g.generations}{" "}
-                    {g.generations === 1 ? "generation" : "generations"}
-                  </span>
-                  {g.players.map((p) => (
-                    <span key={p.player_name} className="inline-flex items-baseline gap-1.5 text-ink">
-                      <strong className="font-semibold">{p.player_name}</strong>
-                      {p.corporation ? (
-                        <span className="text-ink-soft">on {p.corporation}</span>
-                      ) : null}
-                      <span className="num text-[26px] leading-none">{p.total}</span>
-                    </span>
-                  ))}
-                  <span className="ml-auto font-semibold text-accent">Inspect game</span>
+      ) : (
+        <>
+          {/* Standings */}
+          <section className="mx-auto max-w-[1360px] px-5 pb-12 pt-6 sm:px-14">
+            <div className="mb-5 flex flex-wrap items-center justify-between gap-4">
+              <h2 id="leaderboard-heading" className="num m-0 text-[40px] leading-none text-ink">
+                Standings
+              </h2>
+              <div className="flex flex-wrap items-center gap-4">
+                <ExportButtons kind="leaderboard" entries={leaderboard} />
+                <Link
+                  href="/players"
+                  className="inline-flex min-h-[44px] items-center text-base font-semibold text-accent transition-colors hover:text-ink"
+                >
+                  Compare H2H
                 </Link>
               </div>
-            );
-          })}
-        </div>
-      </section>
+            </div>
+            <LeaderboardTable entries={leaderboard} />
+          </section>
+
+          {/* Elo History */}
+          <section className="mx-auto max-w-[1360px] px-5 pb-12 pt-2 sm:px-14">
+            <EloHistoryChart games={games} defaultPlayerCountFilter={format} />
+          </section>
+
+          {/* Hall of records */}
+          {hexRecords.length > 0 && (
+            <section className="mx-auto max-w-[1360px] px-5 pb-14 pt-6 sm:px-14">
+              <h2 className="num m-0 mb-6 text-[40px] leading-none text-ink">Hall of records</h2>
+              <HexRecordRow items={hexRecords} />
+            </section>
+          )}
+
+          {/* Recent games */}
+          <section className="mx-auto max-w-[1360px] px-5 pb-14 sm:px-14">
+            <div className="mb-5 flex flex-wrap items-center justify-between gap-4">
+              <h2 className="num m-0 text-[40px] leading-none text-ink">Recent games</h2>
+              <div className="flex flex-wrap items-center gap-4">
+                <ExportButtons kind="games" games={games} />
+                <Link
+                  href="/games"
+                  className="inline-flex min-h-[44px] items-center text-base font-semibold text-accent transition-colors hover:text-ink"
+                >
+                  View all games
+                </Link>
+              </div>
+            </div>
+
+            <div className="space-y-3">
+              {games.slice(0, 6).map((g) => {
+                const logLabel = g.log_summary ? "Full log" : "Screenshot only";
+                return (
+                  <div key={g.id} className="game-row-slot">
+                    <Link href={`/games/${g.id}`} className="game-row-link">
+                      <span className="text-muted tabular-nums">{g.played_at.slice(0, 10)}</span>
+                      <span className="text-ink">
+                        {logLabel}, {g.generations}{" "}
+                        {g.generations === 1 ? "generation" : "generations"}
+                      </span>
+                      {g.players.map((p) => (
+                        <span
+                          key={p.player_name}
+                          className="inline-flex items-baseline gap-1.5 text-ink"
+                        >
+                          <strong className="font-semibold">{p.player_name}</strong>
+                          {p.corporation ? (
+                            <span className="text-ink-soft">on {p.corporation}</span>
+                          ) : null}
+                          <span className="num text-[26px] leading-none">{p.total}</span>
+                        </span>
+                      ))}
+                      <span className="ml-auto font-semibold text-accent">Inspect game</span>
+                    </Link>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+        </>
+      )}
     </div>
   );
 }

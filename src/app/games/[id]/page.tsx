@@ -2,9 +2,11 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { GenProgressionChart } from "@/components/Charts";
 import { DeleteGameButton } from "@/components/DeleteGameButton";
+import { EditGameModal } from "@/components/EditGameModal";
 import { GameLogExplorer } from "@/components/GameLogExplorer";
 import { HexBadge } from "@/components/HexBadge";
 import { HexClusterChart, type HexClusterPlayer } from "@/components/HexClusterChart";
+import { ShareGameButton } from "@/components/ShareGameButton";
 import { fetchGameById, getAuthSession } from "@/lib/data";
 import { formatSeconds } from "@/lib/extractor";
 
@@ -58,6 +60,17 @@ export default async function GameDetailPage({
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
+          <ShareGameButton
+            gameId={game.id}
+            winnerName={game.winner_name}
+            generations={game.generations}
+            players={game.players.map((p) => ({
+              player_name: p.player_name,
+              corporation: p.corporation,
+              total: p.total,
+              placement: p.placement,
+            }))}
+          />
           {game.log_url && (
             <a
               href={game.log_url}
@@ -67,6 +80,7 @@ export default async function GameDetailPage({
               Download .txt log
             </a>
           )}
+          {isOwner && <EditGameModal game={game} />}
           {isOwner && <DeleteGameButton gameId={game.id} />}
         </div>
       </div>

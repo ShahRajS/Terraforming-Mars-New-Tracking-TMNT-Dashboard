@@ -1,5 +1,6 @@
 import { parseTimeToSeconds } from "./extractor";
 import type { ExtractedGame, ExtractedPlayer, ParsedGameLog } from "./types";
+import { extractVpCurveFromCanvas } from "./vp-curve-ocr";
 
 export interface ParsedRowNumbers {
   tr: number;
@@ -705,11 +706,36 @@ export async function extractGameLocallyInBrowser(
         };
       });
 
+      const generations = headerGens || logSummary?.generations || 10;
+
+      // Sample VP progression curves from the bottom chart region using each row's RGB color
+      let vpCurves: number[][] = [];
+      try {
+        onProgress?.("Sampling VP progression chart...");
+        const rowColors = bands.map((b) => ({ r: b.bgR, g: b.bgG, b: b.bgB }));
+        const finalTotals = players.map((p) => p.total);
+        vpCurves = extractVpCurveFromCanvas(
+          fullCtx,
+          img.naturalWidth,
+          img.naturalHeight,
+          generations,
+          rowColors,
+          finalTotals
+        );
+      } catch {
+        vpCurves = [];
+      }
+
+      const playersWithCurves: ExtractedPlayer[] = players.map((p, idx) => ({
+        ...p,
+        vp_by_generation: vpCurves[idx] ?? [],
+      }));
+
       const rawGame: ExtractedGame = {
-        winner: headerWinner || players[0]?.name || "Player 1",
-        generations: headerGens || logSummary?.generations || 10,
+        winner: headerWinner || playersWithCurves[0]?.name || "Player 1",
+        generations,
         has_penalty_column: tableHasPenalty,
-        players,
+        players: playersWithCurves,
       };
 
       return enrichWithGameLog(rawGame, logSummary);

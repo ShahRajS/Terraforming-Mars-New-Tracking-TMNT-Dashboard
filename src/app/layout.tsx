@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Figtree, Saira_Condensed } from "next/font/google";
 import { DemoBanner } from "@/components/DemoBanner";
 import { Navbar } from "@/components/Navbar";
-import { getAuthSession } from "@/lib/data";
+import { fetchAllGames, getAuthSession } from "@/lib/data";
 import "./globals.css";
 
 const sairaCondensed = Saira_Condensed({
@@ -30,7 +30,24 @@ export default async function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const session = await getAuthSession();
+  const [session, { games }] = await Promise.all([getAuthSession(), fetchAllGames()]);
+
+  const playerSet = new Set<string>();
+  const corpSet = new Set<string>();
+  for (const g of games) {
+    for (const p of g.players) {
+      if (p.player_name) playerSet.add(p.player_name);
+      if (p.corporation) corpSet.add(p.corporation);
+    }
+  }
+  const searchIndex = {
+    players: Array.from(playerSet).sort((a, b) => a.localeCompare(b)),
+    corporations: Array.from(corpSet).sort((a, b) => a.localeCompare(b)),
+    games: games.slice(0, 50).map((g) => ({
+      id: g.id,
+      label: `${g.played_at.slice(0, 10)} · ${g.winner_name} won (${g.generations} gens)`,
+    })),
+  };
 
   return (
     <html lang="en" className={`${sairaCondensed.variable} ${figtree.variable}`}>
@@ -41,7 +58,7 @@ export default async function RootLayout({
         >
           Skip to main content
         </a>
-        <Navbar user={session.user} demoMode={session.demoMode} />
+        <Navbar user={session.user} demoMode={session.demoMode} searchIndex={searchIndex} />
         {session.demoMode && <DemoBanner />}
         <main id="main-content" className="w-full flex-1">
           {children}

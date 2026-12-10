@@ -1,10 +1,13 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { AchievementBadges } from "@/components/AchievementBadges";
 import { PlayerTrendChart } from "@/components/Charts";
 import { HexBadge } from "@/components/HexBadge";
 import { HexClusterChart } from "@/components/HexClusterChart";
+import { PlayerFavoritesStrip } from "@/components/PlayerFavoritesStrip";
+import { computePlayerAchievements } from "@/lib/achievements";
 import { computeCorpStats, computeLeaderboard } from "@/lib/analytics";
-import { fetchAllGames } from "@/lib/data";
+import { fetchAllGames, fetchAllProfiles } from "@/lib/data";
 import { formatSeconds } from "@/lib/extractor";
 
 export const dynamic = "force-dynamic";
@@ -16,13 +19,21 @@ export default async function PlayerProfilePage({
 }) {
   const { name: rawName } = await params;
   const playerName = decodeURIComponent(rawName);
-  const { games } = await fetchAllGames();
+  const [{ games }, profiles] = await Promise.all([fetchAllGames(), fetchAllProfiles()]);
   const leaderboard = computeLeaderboard(games);
   const entry = leaderboard.find(
     (e) => e.name.toLowerCase() === playerName.toLowerCase()
   );
 
   if (!entry) notFound();
+
+  const lowerName = entry.name.toLowerCase();
+  const profile = profiles.find(
+    (p) =>
+      (p.linked_player_name && p.linked_player_name.toLowerCase() === lowerName) ||
+      p.display_name.toLowerCase() === lowerName
+  );
+  const achievements = computePlayerAchievements(games, entry.name);
 
   const playerGames = games
     .filter((g) =>
@@ -66,6 +77,12 @@ export default async function PlayerProfilePage({
           </span>
           {entry.games < 3 && <span className="text-sm text-muted">provisional</span>}
         </div>
+        <PlayerFavoritesStrip
+          favoriteColor={profile?.favorite_color}
+          favoriteCard={profile?.favorite_card}
+          favoriteCorporation={profile?.favorite_corporation}
+          className="mt-4"
+        />
       </div>
 
       {/* Inline stats without boxes */}
@@ -123,6 +140,12 @@ export default async function PlayerProfilePage({
           <PlayerTrendChart points={trendPoints} />
         </section>
       </div>
+
+      {/* Achievements */}
+      <section className="space-y-4">
+        <h2 className="num m-0 text-[36px] leading-none text-ink">Achievements</h2>
+        <AchievementBadges achievements={achievements} playerName={entry.name} />
+      </section>
 
       {/* Corporations Played */}
       <section className="space-y-4">
