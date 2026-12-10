@@ -56,6 +56,8 @@ export function AccountDashboardClient({
     root.setProperty("--accent-dust", theme.accent);
     root.setProperty("--color-accent", theme.accent);
     root.setProperty("--accent-hover", theme.hover);
+    root.setProperty("--border-line", theme.line);
+    root.setProperty("--color-line", theme.line);
     root.setProperty("--accent-glow-soft", theme.glowSoft);
     root.setProperty("--accent-glow-strong", theme.glowStrong);
   }

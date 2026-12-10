@@ -45,6 +45,8 @@ export default async function RootLayout({
     "--accent-dust": accentTheme.accent,
     "--color-accent": accentTheme.accent,
     "--accent-hover": accentTheme.hover,
+    "--border-line": accentTheme.line,
+    "--color-line": accentTheme.line,
     "--accent-glow-soft": accentTheme.glowSoft,
     "--accent-glow-strong": accentTheme.glowStrong,
   } as CSSProperties;
