@@ -51,7 +51,7 @@ export function Navbar({ user, searchIndex }: NavbarProps) {
         <svg width="34" height="38" viewBox="-20 -22 40 44" aria-hidden="true">
           <polygon
             points="0,-20 17.3,-10 17.3,10 0,20 -17.3,10 -17.3,-10"
-            fill="#E0693A"
+            fill="var(--accent-dust)"
           />
           <polygon
             points="0,-9 7.8,-4.5 7.8,4.5 0,9 -7.8,4.5 -7.8,-4.5"

@@ -4,20 +4,13 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { HexButton } from "@/components/HexButton";
+import {
+  DEFAULT_ACCENT,
+  resolveAccentTheme,
+  TM_ACCENT_COLORS,
+} from "@/lib/accent-colors";
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
 import type { UserProfile } from "@/lib/types";
-
-const TM_COLORS = [
-  "Red",
-  "Blue",
-  "Green",
-  "Yellow",
-  "Black",
-  "Purple",
-  "Orange",
-  "Pink",
-  "Bronze",
-];
 
 interface AccountDashboardClientProps {
   profile: UserProfile;
@@ -55,6 +48,17 @@ export function AccountDashboardClient({
   const [passwordErr, setPasswordErr] = useState<string | null>(null);
 
   const [showAiComingSoon, setShowAiComingSoon] = useState(false);
+
+  function applyLiveAccentPreview(colorValue: string) {
+    setFavoriteColor(colorValue);
+    const theme = resolveAccentTheme(colorValue || null);
+    const root = document.documentElement.style;
+    root.setProperty("--accent-dust", theme.accent);
+    root.setProperty("--color-accent", theme.accent);
+    root.setProperty("--accent-hover", theme.hover);
+    root.setProperty("--accent-glow-soft", theme.glowSoft);
+    root.setProperty("--accent-glow-strong", theme.glowStrong);
+  }
 
   async function handleSaveProfile(e: React.FormEvent) {
     e.preventDefault();
@@ -232,26 +236,70 @@ export function AccountDashboardClient({
               </div>
             </div>
 
-            <div className="grid gap-4 sm:grid-cols-3">
-              <div>
-                <label htmlFor="acc-color" className="mb-1 block text-sm font-semibold text-ink">
-                  Favorite color
-                </label>
-                <select
-                  id="acc-color"
-                  value={favoriteColor}
-                  onChange={(e) => setFavoriteColor(e.target.value)}
-                  className="field-input"
-                >
-                  <option value="">Select color</option>
-                  {TM_COLORS.map((c) => (
-                    <option key={c} value={c}>
-                      {c}
-                    </option>
-                  ))}
-                </select>
+            <div>
+              <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                <span className="text-sm font-semibold text-ink">
+                  Favorite color (sets site accent)
+                </span>
+                <span className="text-xs text-muted">
+                  Active: {resolveAccentTheme(favoriteColor || null).label}
+                </span>
               </div>
+              <div
+                role="radiogroup"
+                aria-label="Favorite color and website accent"
+                className="flex flex-wrap items-center gap-2 rounded border border-line bg-oxide p-3"
+              >
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={!favoriteColor}
+                  title={DEFAULT_ACCENT.label}
+                  onClick={() => applyLiveAccentPreview("")}
+                  className={`inline-flex h-11 cursor-pointer items-center gap-2 rounded-lg px-3 text-xs font-semibold transition-colors ${
+                    !favoriteColor
+                      ? "bg-panel text-ink ring-2 ring-accent"
+                      : "text-muted hover:bg-panel hover:text-ink"
+                  }`}
+                >
+                  <span
+                    aria-hidden="true"
+                    className="h-5 w-5 rounded-[5px]"
+                    style={{ backgroundColor: DEFAULT_ACCENT.swatch }}
+                  />
+                  <span>Default</span>
+                </button>
 
+                {TM_ACCENT_COLORS.map((c) => {
+                  const selected =
+                    favoriteColor.trim().toLowerCase() === c.id.toLowerCase();
+                  return (
+                    <button
+                      key={c.id}
+                      type="button"
+                      role="radio"
+                      aria-checked={selected}
+                      aria-label={c.label}
+                      title={c.label}
+                      onClick={() => applyLiveAccentPreview(c.id)}
+                      className={`inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-lg transition-colors ${
+                        selected
+                          ? "bg-[#524642] ring-2 ring-ink"
+                          : "hover:bg-panel"
+                      }`}
+                    >
+                      <span
+                        aria-hidden="true"
+                        className="h-7 w-7 rounded-[6px]"
+                        style={{ backgroundColor: c.swatch }}
+                      />
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-2">
               <div>
                 <label htmlFor="acc-card" className="mb-1 block text-sm font-semibold text-ink">
                   Favorite card

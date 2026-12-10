@@ -29,6 +29,9 @@
   --text-soft: #D9C3AD;
   --text-muted: #B79C86;
   --accent-dust: #E0693A;
+  --accent-hover: #EA7A4E;
+  --accent-glow-soft: rgba(224, 105, 58, 0.35);
+  --accent-glow-strong: rgba(224, 105, 58, 0.85);
 
   --vp-tr: #E0693A;
   --vp-milestones: #E8A03A;
@@ -116,7 +119,7 @@
 
 .hex-btn-wrap:hover .hex-btn-fill,
 .hex-btn-wrap:focus-visible .hex-btn-fill {
-  background-color: #EA7A4E;
+  background-color: var(--accent-hover);
 }
 
 .hex-btn-wrap:disabled {
@@ -124,13 +127,13 @@
   cursor: not-allowed;
 }
 
-/* Slowly glowing elongated orange hexagon CTA ("Begin Terraforming") */
+/* Slowly glowing elongated hexagon CTA ("Begin Terraforming") */
 @keyframes hex-glow-pulse {
   0%, 100% {
-    filter: drop-shadow(0 0 4px rgba(224, 105, 58, 0.35));
+    filter: drop-shadow(0 0 4px var(--accent-glow-soft));
   }
   50% {
-    filter: drop-shadow(0 0 14px rgba(224, 105, 58, 0.85));
+    filter: drop-shadow(0 0 14px var(--accent-glow-strong));
   }
 }
 
@@ -160,7 +163,7 @@
 
 .hex-glow-wrap:hover .hex-glow-fill,
 .hex-glow-wrap:focus-visible .hex-glow-fill {
-  background-color: #EA7A4E;
+  background-color: var(--accent-hover);
 }
 
 /* HexRecord flat-top interlocking zigzag */

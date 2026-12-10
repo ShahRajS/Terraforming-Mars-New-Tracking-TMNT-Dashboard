@@ -1,4 +1,5 @@
 import { Building2, Layers } from "lucide-react";
+import { resolveAccentTheme } from "@/lib/accent-colors";
 
 export interface PlayerFavoritesStripProps {
   favoriteColor?: string | null;
@@ -7,34 +8,15 @@ export interface PlayerFavoritesStripProps {
   className?: string;
 }
 
-interface ColorSwatchSpec {
-  fill: string;
-  border: string;
-}
-
-const TM_COLOR_SWATCHES: Record<string, ColorSwatchSpec> = {
-  red: { fill: "#D94B3D", border: "#F07B6F" },
-  blue: { fill: "#4A86E8", border: "#7FA9F0" },
-  green: { fill: "#5DB97E", border: "#8CD3A5" },
-  yellow: { fill: "#F0D060", border: "#F7E294" },
-  black: { fill: "#231E1D", border: "#7A675D" },
-  purple: { fill: "#9B6BE8", border: "#BE9AF2" },
-  orange: { fill: "#E0693A", border: "#EE9470" },
-  pink: { fill: "#E87AA4", border: "#F3A6C3" },
-  bronze: { fill: "#B87A4B", border: "#D5A179" },
-};
-
 const HEX_COLOR_RE = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i;
 
-function resolveColorSwatch(color: string): ColorSwatchSpec {
-  const key = color.trim().toLowerCase();
-  if (TM_COLOR_SWATCHES[key]) {
-    return TM_COLOR_SWATCHES[key];
+function resolveColorSwatch(color: string): { fill: string; border: string } {
+  const trimmed = color.trim();
+  if (HEX_COLOR_RE.test(trimmed)) {
+    return { fill: trimmed, border: "#F1E2CF" };
   }
-  if (HEX_COLOR_RE.test(key)) {
-    return { fill: key, border: "#F1E2CF" };
-  }
-  return { fill: "#E0693A", border: "#F1E2CF" };
+  const theme = resolveAccentTheme(trimmed);
+  return { fill: theme.swatch, border: theme.accent };
 }
 
 export function PlayerFavoritesStrip({

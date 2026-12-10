@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
 import { Figtree, Saira_Condensed } from "next/font/google";
+import type { CSSProperties } from "react";
 import { DemoBanner } from "@/components/DemoBanner";
 import { Navbar } from "@/components/Navbar";
-import { fetchAllGames, getAuthSession } from "@/lib/data";
+import { resolveAccentTheme } from "@/lib/accent-colors";
+import { fetchAllGames, fetchCurrentUserProfile, getAuthSession } from "@/lib/data";
 import "./globals.css";
 
 const sairaCondensed = Saira_Condensed({
@@ -30,7 +32,22 @@ export default async function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const [session, { games }] = await Promise.all([getAuthSession(), fetchAllGames()]);
+  const [session, { games }, currentProfile] = await Promise.all([
+    getAuthSession(),
+    fetchAllGames(),
+    fetchCurrentUserProfile(),
+  ]);
+
+  const accentTheme = resolveAccentTheme(
+    session.user ? currentProfile?.favorite_color : null
+  );
+  const accentVars = {
+    "--accent-dust": accentTheme.accent,
+    "--color-accent": accentTheme.accent,
+    "--accent-hover": accentTheme.hover,
+    "--accent-glow-soft": accentTheme.glowSoft,
+    "--accent-glow-strong": accentTheme.glowStrong,
+  } as CSSProperties;
 
   const playerSet = new Set<string>();
   const corpSet = new Set<string>();
@@ -50,7 +67,7 @@ export default async function RootLayout({
   };
 
   return (
-    <html lang="en" className={`${sairaCondensed.variable} ${figtree.variable}`}>
+    <html lang="en" className={`${sairaCondensed.variable} ${figtree.variable}`} style={accentVars}>
       <body className="min-h-dvh flex flex-col bg-oxide text-ink antialiased">
         <a
           href="#main-content"
