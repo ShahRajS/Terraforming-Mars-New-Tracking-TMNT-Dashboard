@@ -599,11 +599,11 @@ export function UploadWizard({ demoMode }: UploadWizardProps) {
           counts.
         </p>
 
-        {/* Optional Heroku Game ID / URL Import */}
+        {/* Optional Heroku /the-end URL Import */}
         <div className="rounded border border-line bg-oxide p-4 space-y-2.5">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <label htmlFor="heroku-import-input" className="text-sm font-semibold text-ink">
-              Or import from Heroku Game ID / URL (optional)
+              Or import from Heroku end-game URL (optional)
             </label>
             <span className="text-xs text-muted">
               Works while the game is still in terraforming-mars.herokuapp.com memory
@@ -615,7 +615,7 @@ export function UploadWizard({ demoMode }: UploadWizardProps) {
               type="text"
               value={herokuInput}
               onChange={(e) => setHerokuInput(e.target.value)}
-              placeholder="https://terraforming-mars.herokuapp.com/game?id=g1234abcd5678 or g1234abcd5678"
+              placeholder="https://terraforming-mars.herokuapp.com/the-end?id=p969c38eb669b"
               className="field-input flex-1 min-w-[240px] text-sm"
             />
             <button

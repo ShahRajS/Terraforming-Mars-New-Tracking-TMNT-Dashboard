@@ -26,6 +26,7 @@ interface HerokuPlayerPayload {
   corporation?: string;
   tableau?: Array<{ name?: string }>;
   victoryPointsBreakdown?: HerokuVpb;
+  victoryPointsByGeneration?: number[];
   terraformRating?: number;
   megaCredits?: number;
   timer?: { sumElapsed?: number };
@@ -37,16 +38,20 @@ interface HerokuGameResponse {
   phase?: string;
   generation?: number;
   game?: {
+    id?: string;
     generation?: number;
     phase?: string;
   };
   players?: HerokuPlayerPayload[];
 }
 
-function extractValidatedHerokuGameId(rawInput: string): { id: string | null; error?: string } {
+function extractValidatedHerokuId(rawInput: string): { id: string | null; error?: string } {
   const trimmed = rawInput.trim();
   if (!trimmed) {
-    return { id: null, error: "Provide a Terraforming Mars Heroku game URL or game ID." };
+    return {
+      id: null,
+      error: "Provide a Terraforming Mars /the-end URL (e.g. https://terraforming-mars.herokuapp.com/the-end?id=p...) or ID.",
+    };
   }
 
   let candidate = trimmed;
@@ -62,7 +67,14 @@ function extractValidatedHerokuGameId(rawInput: string): { id: string | null; er
     if (parsed.hostname.toLowerCase() !== HEROKU_HOST) {
       return {
         id: null,
-        error: `Only ${HEROKU_HOST} URLs or raw game IDs are allowed.`,
+        error: `Only ${HEROKU_HOST} URLs or raw IDs are allowed.`,
+      };
+    }
+
+    if (parsed.pathname.replace(/\/+$/, "") !== "/the-end") {
+      return {
+        id: null,
+        error: `Use the end-of-game URL format: https://${HEROKU_HOST}/the-end?id=<id>`,
       };
     }
 
@@ -70,7 +82,7 @@ function extractValidatedHerokuGameId(rawInput: string): { id: string | null; er
     if (!queryId) {
       return {
         id: null,
-        error: "URL is missing the ?id=<gameId> query parameter.",
+        error: "URL is missing the ?id=<id> query parameter.",
       };
     }
     candidate = queryId;
@@ -80,11 +92,22 @@ function extractValidatedHerokuGameId(rawInput: string): { id: string | null; er
     return {
       id: null,
       error:
-        "Invalid Heroku game ID format. Expected 8–24 alphanumeric, hyphen, or underscore characters.",
+        "Invalid Heroku ID format. Expected 8–24 alphanumeric, hyphen, or underscore characters.",
     };
   }
 
   return { id: candidate };
+}
+
+function resolveHerokuApiUrl(id: string): string {
+  const encoded = encodeURIComponent(id);
+  if (id.startsWith("p")) {
+    return `https://${HEROKU_HOST}/api/player?id=${encoded}`;
+  }
+  if (id.startsWith("s")) {
+    return `https://${HEROKU_HOST}/api/spectator?id=${encoded}`;
+  }
+  return `https://${HEROKU_HOST}/api/game?id=${encoded}`;
 }
 
 function toInt(val: unknown, fallback = 0): number {
@@ -150,13 +173,18 @@ function mapHerokuPayloadToExtractedGame(payload: HerokuGameResponse): {
         typeof p.actionsTakenThisGame === "number" && Number.isFinite(p.actionsTakenThisGame)
           ? Math.round(p.actionsTakenThisGame)
           : null,
-      vp_by_generation: [],
+      vp_by_generation: Array.isArray(p.victoryPointsByGeneration)
+        ? p.victoryPointsByGeneration
+            .map((v) => Number(v))
+            .filter((v) => Number.isFinite(v))
+            .map((v) => Math.round(v))
+        : [],
     };
   });
 
   if (!hasAnyVpb) {
     warnings.push(
-      "Heroku's public /api/game endpoint only returned player names. Fill in VP breakdown numbers or upload the end-game screenshot."
+      "Heroku did not return a VP breakdown for this ID. Use a /the-end?id=p... player link, fill in VP numbers, or upload the end-game screenshot."
     );
   }
 
@@ -198,13 +226,13 @@ export async function POST(request: Request) {
           ? body.gameId
           : "";
 
-  const validated = extractValidatedHerokuGameId(rawInput);
+  const validated = extractValidatedHerokuId(rawInput);
   if (!validated.id) {
     return NextResponse.json({ error: validated.error }, { status: 400 });
   }
 
-  const gameId = validated.id;
-  const targetUrl = `https://${HEROKU_HOST}/api/game?id=${encodeURIComponent(gameId)}`;
+  const inputId = validated.id;
+  const targetUrl = resolveHerokuApiUrl(inputId);
 
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
@@ -222,7 +250,7 @@ export async function POST(request: Request) {
         {
           error:
             "Game is no longer in Heroku server memory (404/410). Completed games expire on terraforming-mars.herokuapp.com — please upload a screenshot or .txt log instead.",
-          gameId,
+          gameId: inputId,
         },
         { status: res.status }
       );
@@ -231,8 +259,8 @@ export async function POST(request: Request) {
     if (!res.ok) {
       return NextResponse.json(
         {
-          error: `Heroku server returned HTTP ${res.status} for game ${gameId}.`,
-          gameId,
+          error: `Heroku server returned HTTP ${res.status} for ID ${inputId}.`,
+          gameId: inputId,
         },
         { status: 502 }
       );
@@ -243,7 +271,7 @@ export async function POST(request: Request) {
       payload = (await res.json()) as HerokuGameResponse;
     } catch {
       return NextResponse.json(
-        { error: "Heroku server returned non-JSON data.", gameId },
+        { error: "Heroku server returned non-JSON data.", gameId: inputId },
         { status: 502 }
       );
     }
@@ -253,7 +281,7 @@ export async function POST(request: Request) {
         {
           error:
             "Game record on Heroku contained no players or has expired from memory.",
-          gameId,
+          gameId: inputId,
         },
         { status: 410 }
       );
@@ -262,7 +290,7 @@ export async function POST(request: Request) {
     const mapped = mapHerokuPayloadToExtractedGame(payload);
     return NextResponse.json({
       game: mapped.game,
-      herokuGameId: gameId,
+      herokuGameId: payload.game?.id ?? payload.id ?? inputId,
       phase: payload.phase ?? payload.game?.phase ?? null,
       partial: mapped.partial,
       warnings: mapped.warnings,
@@ -272,7 +300,7 @@ export async function POST(request: Request) {
       return NextResponse.json(
         {
           error: `Timed out after ${FETCH_TIMEOUT_MS / 1000}s contacting ${HEROKU_HOST}.`,
-          gameId,
+          gameId: inputId,
         },
         { status: 504 }
       );
@@ -280,7 +308,7 @@ export async function POST(request: Request) {
     return NextResponse.json(
       {
         error: `Failed to reach ${HEROKU_HOST}.`,
-        gameId,
+        gameId: inputId,
       },
       { status: 502 }
     );

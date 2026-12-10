@@ -158,8 +158,9 @@ describe("Heroku game import validation & mapping", () => {
       "g12345678&admin=true",
       "https://evil.example/api/game?id=g1234567890ab",
       "http://127.0.0.1:8080/api/game?id=g1234567890ab",
-      "https://terraforming-mars.herokuapp.com/game",
-      "https://terraforming-mars.herokuapp.com/game?id=bad!id",
+      "https://terraforming-mars.herokuapp.com/game?id=g1234567890ab",
+      "https://terraforming-mars.herokuapp.com/the-end",
+      "https://terraforming-mars.herokuapp.com/the-end?id=bad!id",
     ];
 
     for (const input of badInputs) {
@@ -170,13 +171,15 @@ describe("Heroku game import validation & mapping", () => {
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 
-  it("accepts a valid Heroku URL, fetches the exact Heroku API endpoint, and maps ExtractedGame", async () => {
+  it("accepts a valid /the-end?id=p... Heroku URL, fetches /api/player, and maps ExtractedGame + VP curve", async () => {
     const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValue(
       new Response(
         JSON.stringify({
-          id: "g4f8a1c92b0e1",
-          phase: "end",
-          generation: 11,
+          game: {
+            id: "g4f8a1c92b0e1",
+            phase: "end",
+            generation: 11,
+          },
           players: [
             {
               name: "Alice",
@@ -191,6 +194,7 @@ describe("Heroku game import validation & mapping", () => {
                 escapeVelocity: 0,
                 total: 90,
               },
+              victoryPointsByGeneration: [20, 24, 29, 36, 44, 52, 60, 68, 76, 84, 90],
               megaCredits: 34,
               actionsTakenThisGame: 68,
             },
@@ -207,6 +211,7 @@ describe("Heroku game import validation & mapping", () => {
                 escapeVelocity: 0,
                 total: 71,
               },
+              victoryPointsByGeneration: [20, 22, 26, 30, 35, 41, 47, 53, 59, 65, 71],
               megaCredits: 19,
               actionsTakenThisGame: 62,
             },
@@ -217,19 +222,23 @@ describe("Heroku game import validation & mapping", () => {
     );
 
     const res = await callImport({
-      input: "https://terraforming-mars.herokuapp.com/the-end?id=g4f8a1c92b0e1",
+      input: "https://terraforming-mars.herokuapp.com/the-end?id=p969c38eb669b",
     });
 
     expect(res.status).toBe(200);
     expect(fetchSpy).toHaveBeenCalledWith(
-      "https://terraforming-mars.herokuapp.com/api/game?id=g4f8a1c92b0e1",
+      "https://terraforming-mars.herokuapp.com/api/player?id=p969c38eb669b",
       expect.objectContaining({ method: "GET", redirect: "error" })
     );
 
     const data = (await res.json()) as {
       herokuGameId: string;
       partial: boolean;
-      game: { winner: string; generations: number; players: Array<{ name: string; total: number }> };
+      game: {
+        winner: string;
+        generations: number;
+        players: Array<{ name: string; total: number; vp_by_generation: number[] }>;
+      };
     };
     expect(data.herokuGameId).toBe("g4f8a1c92b0e1");
     expect(data.partial).toBe(false);
@@ -237,6 +246,7 @@ describe("Heroku game import validation & mapping", () => {
     expect(data.game.generations).toBe(11);
     expect(data.game.players).toHaveLength(2);
     expect(data.game.players[0].total).toBe(90);
+    expect(data.game.players[0].vp_by_generation).toHaveLength(11);
   });
 
   it("returns a clear 404/410 error when the game is purged from Heroku memory", async () => {
