@@ -3,11 +3,11 @@
 @theme inline {
   --color-oxide: #1B100E;
   --color-panel: #2A1814;
-  --color-line: #4A2C24;
+  --color-line: var(--border-line);
   --color-ink: #F1E2CF;
   --color-ink-soft: #D9C3AD;
   --color-muted: #B79C86;
-  --color-accent: #E0693A;
+  --color-accent: var(--accent-dust);
 
   --color-vp-tr: #E0693A;
   --color-vp-milestones: #E8A03A;
@@ -109,10 +109,11 @@
   justify-content: center;
   gap: 0.5rem;
   min-height: 44px;
-  padding: 0.625rem 2.125rem;
+  padding: 0.625rem 1.75rem;
   background-color: var(--accent-dust);
   color: var(--bg-oxide);
   font-weight: 600;
+  white-space: nowrap;
   clip-path: polygon(16px 0, calc(100% - 16px) 0, 100% 50%, calc(100% - 16px) 100%, 16px 100%, 0 50%);
   transition: background-color 150ms ease, color 150ms ease;
 }
@@ -151,11 +152,11 @@
   align-items: center;
   justify-content: center;
   min-height: 40px;
-  padding: 0.5rem 1.75rem;
+  padding: 0.45rem 1.35rem;
   background-color: var(--accent-dust);
   color: var(--bg-oxide);
   font-weight: 600;
-  font-size: 0.9375rem;
+  font-size: 0.875rem;
   white-space: nowrap;
   clip-path: polygon(14px 0, calc(100% - 14px) 0, 100% 50%, calc(100% - 14px) 100%, 14px 100%, 0 50%);
   transition: background-color 150ms ease;

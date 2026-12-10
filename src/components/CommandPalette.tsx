@@ -329,10 +329,10 @@ export function CommandPalette({
         aria-label="Open quick search (Command K)"
         aria-haspopup="dialog"
         aria-expanded={open}
-        className={`inline-flex min-h-[40px] cursor-pointer items-center gap-2.5 rounded border border-line bg-panel px-3 py-1.5 text-sm text-ink-soft transition-colors hover:border-accent hover:text-ink ${className ?? ""}`}
+        className={`inline-flex min-h-[40px] shrink-0 cursor-pointer items-center gap-2 rounded border border-line bg-panel px-2.5 py-1.5 text-sm text-ink-soft transition-colors hover:border-accent hover:text-ink ${className ?? ""}`}
       >
         <Search className="h-4 w-4 text-muted" aria-hidden="true" />
-        <span className="hidden sm:inline">Search…</span>
+        <span className="hidden 2xl:inline">Search…</span>
         <kbd className="rounded border border-line bg-oxide px-1.5 py-0.5 font-sans text-xs font-semibold text-muted">
           ⌘K
         </kbd>

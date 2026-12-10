@@ -43,12 +43,12 @@ export function Navbar({ user, searchIndex }: NavbarProps) {
   }
 
   return (
-    <header className="mx-auto flex w-full max-w-[1360px] flex-wrap items-center gap-x-9 gap-y-5 px-5 py-5 sm:px-14 sm:py-6">
+    <header className="mx-auto flex w-full max-w-[1360px] flex-wrap items-center gap-x-6 gap-y-4 px-5 py-5 sm:px-10 lg:px-14 xl:flex-nowrap xl:py-6">
       <Link
         href="/"
-        className="inline-flex min-h-[44px] items-center gap-3 text-ink transition-colors hover:text-accent"
+        className="inline-flex min-h-[44px] shrink-0 items-center gap-2.5 text-ink transition-colors hover:text-accent"
       >
-        <svg width="34" height="38" viewBox="-20 -22 40 44" aria-hidden="true">
+        <svg width="32" height="36" viewBox="-20 -22 40 44" aria-hidden="true">
           <polygon
             points="0,-20 17.3,-10 17.3,10 0,20 -17.3,10 -17.3,-10"
             fill="var(--accent-dust)"
@@ -58,12 +58,14 @@ export function Navbar({ user, searchIndex }: NavbarProps) {
             fill="#1B100E"
           />
         </svg>
-        <span className="num text-[28px] leading-none">Mars Ledger</span>
+        <span className="num whitespace-nowrap text-[26px] leading-none">
+          Mars Ledger
+        </span>
       </Link>
 
       <nav
         aria-label="Primary"
-        className="order-3 flex w-full flex-wrap items-center gap-x-7 gap-y-2 lg:order-none lg:w-auto lg:flex-1"
+        className="order-3 flex w-full flex-wrap items-center gap-x-5 gap-y-2 xl:order-none xl:w-auto xl:flex-1 xl:flex-nowrap"
       >
         {NAV_LINKS.map(({ href, label }) => {
           const active = href === "/" ? pathname === "/" : pathname.startsWith(href);
@@ -72,7 +74,7 @@ export function Navbar({ user, searchIndex }: NavbarProps) {
               key={href}
               href={href}
               aria-current={active ? "page" : undefined}
-              className={`inline-flex min-h-[44px] items-center text-base transition-colors ${
+              className={`inline-flex min-h-[44px] shrink-0 items-center whitespace-nowrap text-[15px] transition-colors ${
                 active
                   ? "font-semibold text-accent"
                   : "text-ink hover:text-accent"
@@ -86,13 +88,13 @@ export function Navbar({ user, searchIndex }: NavbarProps) {
           href="https://terraforming-mars.herokuapp.com/new-game"
           target="_blank"
           rel="noopener noreferrer"
-          className="hex-glow-wrap"
+          className="hex-glow-wrap shrink-0"
         >
           <span className="hex-glow-fill">Begin Terraforming</span>
         </a>
       </nav>
 
-      <div className="ml-auto flex flex-wrap items-center gap-x-5 gap-y-2">
+      <div className="ml-auto flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2 xl:flex-nowrap">
         {searchIndex && (
           <CommandPalette
             players={searchIndex.players}
@@ -101,11 +103,11 @@ export function Navbar({ user, searchIndex }: NavbarProps) {
           />
         )}
         {user ? (
-          <div className="flex items-center gap-5">
+          <div className="flex shrink-0 items-center gap-4">
             <Link
               href="/account"
               aria-current={pathname.startsWith("/account") ? "page" : undefined}
-              className={`inline-flex min-h-[44px] max-w-[160px] items-center truncate text-base transition-colors ${
+              className={`inline-flex min-h-[44px] max-w-[120px] items-center truncate text-[15px] transition-colors ${
                 pathname.startsWith("/account")
                   ? "font-semibold text-accent"
                   : "font-semibold text-ink hover:text-accent"
@@ -116,7 +118,7 @@ export function Navbar({ user, searchIndex }: NavbarProps) {
             <button
               type="button"
               onClick={handleSignOut}
-              className="inline-flex min-h-[44px] cursor-pointer items-center text-base text-muted transition-colors hover:text-accent"
+              className="inline-flex min-h-[44px] shrink-0 cursor-pointer items-center whitespace-nowrap text-[15px] text-muted transition-colors hover:text-accent"
             >
               Sign out
             </button>
@@ -124,13 +126,15 @@ export function Navbar({ user, searchIndex }: NavbarProps) {
         ) : (
           <Link
             href="/auth/login"
-            className="inline-flex min-h-[44px] items-center text-base text-ink transition-colors hover:text-accent"
+            className="inline-flex min-h-[44px] shrink-0 items-center whitespace-nowrap text-[15px] text-ink transition-colors hover:text-accent"
           >
             Sign in
           </Link>
         )}
 
-        <HexButtonLink href="/upload">Upload a game</HexButtonLink>
+        <HexButtonLink href="/upload" className="shrink-0">
+          Upload a game
+        </HexButtonLink>
       </div>
     </header>
   );
