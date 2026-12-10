@@ -165,31 +165,37 @@ export default async function GameDetailPage({
         </div>
       </section>
 
-      {/* VP Progression + Uploaded Screenshot */}
+      {/* VP Progression + Optional Uploaded Screenshot */}
       <div className="grid gap-6 lg:grid-cols-12">
-        <section className="rounded bg-panel p-6 lg:col-span-7">
+        <section
+          className={`rounded bg-panel p-6 ${
+            game.screenshot_url ? "lg:col-span-7" : "lg:col-span-12"
+          }`}
+        >
           <h2 className="num m-0 mb-4 text-[32px] leading-none text-ink">
             VP progression by generation
           </h2>
           <GenProgressionChart players={game.players} generations={game.generations} />
         </section>
 
-        <section className="rounded bg-panel p-6 lg:col-span-5">
-          <h2 className="num m-0 mb-4 text-[32px] leading-none text-ink">Uploaded screenshot</h2>
-          <a
-            href={game.screenshot_url}
-            target="_blank"
-            rel="noreferrer"
-            className="block overflow-hidden rounded border border-line bg-oxide p-2"
-          >
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={game.screenshot_url}
-              alt={`Terraforming Mars standings screenshot for game won by ${game.winner_name}`}
-              className="max-h-72 w-full object-contain"
-            />
-          </a>
-        </section>
+        {game.screenshot_url && (
+          <section className="rounded bg-panel p-6 lg:col-span-5">
+            <h2 className="num m-0 mb-4 text-[32px] leading-none text-ink">Uploaded screenshot</h2>
+            <a
+              href={game.screenshot_url}
+              target="_blank"
+              rel="noreferrer"
+              className="block overflow-hidden rounded border border-line bg-oxide p-2"
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={game.screenshot_url}
+                alt={`Terraforming Mars standings screenshot for game won by ${game.winner_name}`}
+                className="max-h-72 w-full object-contain"
+              />
+            </a>
+          </section>
+        )}
       </div>
 
       {/* Full Game Log Analytics (if uploaded) */}

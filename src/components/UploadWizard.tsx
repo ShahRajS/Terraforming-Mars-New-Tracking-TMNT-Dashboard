@@ -29,6 +29,7 @@ export function UploadWizard({ demoMode }: UploadWizardProps) {
   const [publishing, setPublishing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [herokuInput, setHerokuInput] = useState("");
+  const [importedHerokuId, setImportedHerokuId] = useState<string | null>(null);
   const [herokuWarnings, setHerokuWarnings] = useState<string[]>([]);
   const [leagueTag, setLeagueTag] = useState("");
 
@@ -243,6 +244,7 @@ export function UploadWizard({ demoMode }: UploadWizardProps) {
 
       setExtracted(data.game);
       setLogSummary(parsedLog);
+      setImportedHerokuId(data.herokuGameId || trimmed);
       setHerokuWarnings(Array.isArray(data.warnings) ? data.warnings : []);
       setMethodBadge(`Heroku API import (${data.herokuGameId || trimmed})`);
     } catch (err) {
@@ -338,7 +340,7 @@ export function UploadWizard({ demoMode }: UploadWizardProps) {
   }
 
   async function handlePublish() {
-    if (!screenshotFile || !extracted) return;
+    if ((!screenshotFile && !importedHerokuId) || !extracted) return;
     if (demoMode) {
       setError(
         "Demo preview mode: Extraction worked. Connect your Supabase project in .env.local or Vercel to save games permanently."
@@ -358,7 +360,12 @@ export function UploadWizard({ demoMode }: UploadWizardProps) {
         ),
       };
       const fd = new FormData();
-      fd.append("screenshot", screenshotFile);
+      if (screenshotFile) {
+        fd.append("screenshot", screenshotFile);
+      }
+      if (importedHerokuId) {
+        fd.append("herokuGameId", importedHerokuId);
+      }
       if (logInputMode === "file" && logFile) {
         fd.append("log", logFile);
       } else if (logInputMode === "paste" && pastedLogText.trim()) {
@@ -400,7 +407,7 @@ export function UploadWizard({ demoMode }: UploadWizardProps) {
                 htmlFor="screenshot-input"
                 className="text-sm font-semibold text-ink"
               >
-                Standings and VP chart screenshot (required)
+                Standings and VP chart screenshot (optional if using Heroku link)
               </label>
               <button
                 type="button"

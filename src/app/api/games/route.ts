@@ -57,9 +57,17 @@ export async function POST(request: Request) {
     const gameJsonRaw = formData.get("game");
     const notes = String(formData.get("notes") ?? "").trim() || null;
     const playedAtRaw = String(formData.get("playedAt") ?? "").trim();
+    const submittedHerokuIdRaw = String(formData.get("herokuGameId") ?? "").trim();
+    const submittedHerokuId = /^[a-zA-Z0-9_-]{8,24}$/.test(submittedHerokuIdRaw)
+      ? submittedHerokuIdRaw
+      : null;
 
-    if (!(screenshot instanceof File) || screenshot.size === 0) {
-      return NextResponse.json({ error: "Screenshot file is required." }, { status: 400 });
+    const hasScreenshot = screenshot instanceof File && screenshot.size > 0;
+    if (!hasScreenshot && !submittedHerokuId) {
+      return NextResponse.json(
+        { error: "Either a standings screenshot or a Heroku /the-end link import is required." },
+        { status: 400 }
+      );
     }
     if (typeof gameJsonRaw !== "string") {
       return NextResponse.json({ error: "Parsed game payload is required." }, { status: 400 });
@@ -71,8 +79,12 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "At least one player is required." }, { status: 400 });
     }
 
-    const imgBuf = Buffer.from(await screenshot.arrayBuffer());
-    const imageHash = crypto.createHash("sha256").update(imgBuf).digest("hex");
+    let imgBuf: Buffer | null = null;
+    let imageHash: string | null = null;
+    if (hasScreenshot) {
+      imgBuf = Buffer.from(await screenshot.arrayBuffer());
+      imageHash = crypto.createHash("sha256").update(imgBuf).digest("hex");
+    }
     const fingerprint = buildGameFingerprint(game);
 
     let logSummary = null;
@@ -100,10 +112,11 @@ export async function POST(request: Request) {
       logSummary = parseGameLog(logText);
     }
 
-    const herokuGameId = logSummary?.herokuGameId ?? null;
+    const herokuGameId = logSummary?.herokuGameId ?? submittedHerokuId ?? null;
 
     // Duplicate check
-    const dupConditions = [`image_hash.eq.${imageHash}`, `fingerprint.eq.${fingerprint}`];
+    const dupConditions = [`fingerprint.eq.${fingerprint}`];
+    if (imageHash) dupConditions.push(`image_hash.eq.${imageHash}`);
     if (herokuGameId) dupConditions.push(`heroku_game_id.eq.${herokuGameId}`);
 
     const { data: existing } = await supabase
@@ -119,28 +132,31 @@ export async function POST(request: Request) {
       );
     }
 
-    // Upload screenshot to Supabase Storage
-    const ext = screenshot.name.split(".").pop()?.toLowerCase() || "png";
     const filePrefix = `${user.id}/${Date.now()}-${crypto.randomBytes(4).toString("hex")}`;
-    const screenshotPath = `${filePrefix}.${ext}`;
+    let screenshotUrl = "";
 
-    const { error: uploadErr } = await supabase.storage
-      .from("game-uploads")
-      .upload(screenshotPath, imgBuf, {
-        contentType: screenshot.type || "image/png",
-        upsert: false,
-      });
+    if (hasScreenshot && imgBuf) {
+      const ext = screenshot.name.split(".").pop()?.toLowerCase() || "png";
+      const screenshotPath = `${filePrefix}.${ext}`;
 
-    if (uploadErr) {
-      return NextResponse.json(
-        { error: `Screenshot upload failed: ${uploadErr.message}` },
-        { status: 500 }
-      );
+      const { error: uploadErr } = await supabase.storage
+        .from("game-uploads")
+        .upload(screenshotPath, imgBuf, {
+          contentType: screenshot.type || "image/png",
+          upsert: false,
+        });
+
+      if (uploadErr) {
+        return NextResponse.json(
+          { error: `Screenshot upload failed: ${uploadErr.message}` },
+          { status: 500 }
+        );
+      }
+
+      screenshotUrl = supabase.storage
+        .from("game-uploads")
+        .getPublicUrl(screenshotPath).data.publicUrl;
     }
-
-    const {
-      data: { publicUrl: screenshotUrl },
-    } = supabase.storage.from("game-uploads").getPublicUrl(screenshotPath);
 
     let logUrl: string | null = null;
     if (logText) {
