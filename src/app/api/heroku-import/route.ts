@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { detectMetadataFromHerokuOptions, type HerokuGameOptions } from "@/lib/game-metadata";
 import type { ExtractedGame, ExtractedPlayer } from "@/lib/types";
 
 export const runtime = "nodejs";
@@ -37,10 +38,12 @@ interface HerokuGameResponse {
   id?: string;
   phase?: string;
   generation?: number;
+  gameOptions?: HerokuGameOptions;
   game?: {
     id?: string;
     generation?: number;
     phase?: string;
+    gameOptions?: HerokuGameOptions;
   };
   players?: HerokuPlayerPayload[];
 }
@@ -196,12 +199,17 @@ function mapHerokuPayloadToExtractedGame(payload: HerokuGameResponse): {
   const sortedByScore = [...players].sort((a, b) => b.total - a.total);
   const winner = sortedByScore[0]?.name ?? "";
   const generations = toInt(payload.generation ?? payload.game?.generation, 10);
+  const meta = detectMetadataFromHerokuOptions(
+    payload.game?.gameOptions ?? payload.gameOptions
+  );
 
   return {
     game: {
       winner,
       generations: Math.max(1, generations),
       has_penalty_column: hasPenalty,
+      map_name: meta.mapName,
+      expansions: meta.expansions,
       players,
     },
     partial: !hasAnyVpb,

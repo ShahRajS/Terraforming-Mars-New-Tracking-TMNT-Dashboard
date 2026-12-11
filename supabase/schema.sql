@@ -11,6 +11,7 @@ create table if not exists public.profiles (
   favorite_color text,
   favorite_card text,
   favorite_corporation text,
+  discord_webhook_url text,
   created_at timestamptz not null default now()
 );
 
@@ -62,6 +63,9 @@ create table if not exists public.games (
   log_url text,
   log_summary jsonb,
   notes text,
+  map_name text,
+  expansions text[] not null default '{}',
+  moment_of_game text,
   uploader_id uuid not null references auth.users(id) on delete cascade,
   created_at timestamptz not null default now()
 );

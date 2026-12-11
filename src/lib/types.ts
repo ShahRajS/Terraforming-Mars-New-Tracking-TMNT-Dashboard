@@ -19,6 +19,8 @@ export interface ExtractedGame {
   winner: string;
   generations: number;
   has_penalty_column?: boolean;
+  map_name?: string | null;
+  expansions?: string[];
   players: ExtractedPlayer[];
 }
 
@@ -79,6 +81,8 @@ export interface ParsedGameLog {
   cardsPlayedByGen: Record<number, Record<string, number>>;
   playerSummaries: Record<string, PlayerLogSummary>;
   totalLines: number;
+  detectedMap?: string | null;
+  detectedExpansions?: string[];
 }
 
 export interface GamePlayerRow {
@@ -113,6 +117,9 @@ export interface GameRecord {
   log_url: string | null;
   log_summary: ParsedGameLog | null;
   notes: string | null;
+  map_name?: string | null;
+  expansions?: string[];
+  moment_of_game?: string | null;
   uploader_id: string;
   uploader_name?: string;
   created_at: string;
@@ -131,4 +138,5 @@ export interface UserProfile {
   favorite_color: string | null;
   favorite_card: string | null;
   favorite_corporation: string | null;
+  discord_webhook_url?: string | null;
 }

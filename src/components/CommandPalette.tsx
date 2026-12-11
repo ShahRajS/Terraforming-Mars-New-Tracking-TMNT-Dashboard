@@ -64,6 +64,14 @@ const STATIC_PAGES: PaletteItem[] = [
     keywords: "players leaderboard rankings elo",
   },
   {
+    id: "page-compare",
+    label: "Head-to-Head Rivalry Compare",
+    subtitle: "Side-by-side hex clusters, streaks & margins",
+    href: "/players/compare",
+    category: "Pages",
+    keywords: "compare h2h head to head rivalry versus vs",
+  },
+  {
     id: "page-corporations",
     label: "Corporations",
     subtitle: "Corporation win rates & stats",

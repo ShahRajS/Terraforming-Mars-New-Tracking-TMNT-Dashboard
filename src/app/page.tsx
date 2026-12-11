@@ -311,7 +311,7 @@ export default async function HomePage({
               <div className="flex flex-wrap items-center gap-4">
                 <ExportButtons kind="leaderboard" entries={leaderboard} />
                 <Link
-                  href="/players"
+                  href="/players/compare"
                   className="inline-flex min-h-[44px] items-center text-base font-semibold text-accent transition-colors hover:text-ink"
                 >
                   Compare H2H

@@ -1,19 +1,22 @@
+import { PlayerCorpSynergyMatrix } from "@/components/PlayerCorpSynergyMatrix";
 import { computeCorpStats } from "@/lib/analytics";
 import { fetchAllGames } from "@/lib/data";
+import { computePlayerCorpSynergy } from "@/lib/synergy";
 
 export const dynamic = "force-dynamic";
 
 export default async function CorporationsPage() {
   const { games } = await fetchAllGames();
   const corps = computeCorpStats(games);
+  const synergy = computePlayerCorpSynergy(games);
 
   return (
-    <div className="mx-auto max-w-[1360px] space-y-8 px-5 py-8 sm:px-14 sm:py-10">
+    <div className="mx-auto max-w-[1360px] space-y-12 px-5 py-8 sm:px-14 sm:py-10">
       <div>
         <h1 className="num m-0 text-[52px] leading-[0.95] text-ink">Corporations</h1>
         <p className="mt-2 text-base text-ink-soft">
-          Pick frequency, win rates, and average scores across all recorded Terraforming Mars
-          corporations.
+          Pick frequency, win rates, average scores, and player × corporation synergy across all
+          recorded Terraforming Mars matches.
         </p>
       </div>
 
@@ -43,6 +46,8 @@ export default async function CorporationsPage() {
           </tbody>
         </table>
       </div>
+
+      <PlayerCorpSynergyMatrix data={synergy} />
     </div>
   );
 }

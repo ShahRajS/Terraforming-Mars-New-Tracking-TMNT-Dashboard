@@ -94,6 +94,10 @@ export async function fetchAllGames(): Promise<{
     const players = ((g.game_players as GamePlayerRow[] | null) ?? []).sort(
       (a, b) => a.placement - b.placement
     );
+    const logSummary = (g.log_summary as ParsedGameLog | null) ?? null;
+    const rawExpansions = Array.isArray(g.expansions)
+      ? (g.expansions as string[])
+      : (logSummary?.detectedExpansions ?? []);
     return {
       id: g.id as string,
       played_at: g.played_at as string,
@@ -104,8 +108,11 @@ export async function fetchAllGames(): Promise<{
       fingerprint: (g.fingerprint as string | null) ?? null,
       screenshot_url: g.screenshot_url as string,
       log_url: (g.log_url as string | null) ?? null,
-      log_summary: (g.log_summary as ParsedGameLog | null) ?? null,
+      log_summary: logSummary,
       notes: (g.notes as string | null) ?? null,
+      map_name: (g.map_name as string | null) ?? logSummary?.detectedMap ?? null,
+      expansions: rawExpansions,
+      moment_of_game: (g.moment_of_game as string | null) ?? null,
       uploader_id: g.uploader_id as string,
       created_at: g.created_at as string,
       players,
@@ -189,7 +196,24 @@ export async function fetchCurrentUserProfile(): Promise<UserProfile | null> {
 
   const profiles = await fetchAllProfiles();
   const found = profiles.find((p) => p.id === session.user!.id);
-  if (found) return found;
+
+  let discordWebhookUrl: string | null = null;
+  const supabase = await createServerSupabaseClient();
+  if (supabase) {
+    const { data: privateRow } = await supabase
+      .from("profiles")
+      .select("discord_webhook_url")
+      .eq("id", session.user.id)
+      .maybeSingle();
+    discordWebhookUrl = (privateRow?.discord_webhook_url as string | null) ?? null;
+  }
+
+  if (found) {
+    return {
+      ...found,
+      discord_webhook_url: discordWebhookUrl,
+    };
+  }
 
   return {
     id: session.user.id,
@@ -198,5 +222,6 @@ export async function fetchCurrentUserProfile(): Promise<UserProfile | null> {
     favorite_color: null,
     favorite_card: null,
     favorite_corporation: null,
+    discord_webhook_url: discordWebhookUrl,
   };
 }

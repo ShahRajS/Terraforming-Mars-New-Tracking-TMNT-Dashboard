@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useState, type FormEvent } from "react";
 import { HexButton } from "@/components/HexButton";
+import { TM_EXPANSIONS, TM_MAPS } from "@/lib/game-metadata";
 import type { GamePlayerRow, GameRecord } from "@/lib/types";
 
 export interface EditGameModalProps {
@@ -58,6 +59,9 @@ export function EditGameModal({ game, onSaved }: EditGameModalProps) {
   const [winnerName, setWinnerName] = useState(game.winner_name);
   const [generations, setGenerations] = useState(game.generations);
   const [notes, setNotes] = useState(game.notes ?? "");
+  const [momentOfGame, setMomentOfGame] = useState(game.moment_of_game ?? "");
+  const [mapName, setMapName] = useState(game.map_name ?? "");
+  const [expansions, setExpansions] = useState<string[]>(game.expansions ?? []);
   const [players, setPlayers] = useState<EditablePlayer[]>(() =>
     toEditablePlayers(game.players)
   );
@@ -72,6 +76,9 @@ export function EditGameModal({ game, onSaved }: EditGameModalProps) {
     setWinnerName(game.winner_name);
     setGenerations(game.generations);
     setNotes(game.notes ?? "");
+    setMomentOfGame(game.moment_of_game ?? "");
+    setMapName(game.map_name ?? "");
+    setExpansions(game.expansions ?? []);
     setPlayers(toEditablePlayers(game.players));
     setLogFile(null);
     setLogText("");
@@ -134,6 +141,9 @@ export function EditGameModal({ game, onSaved }: EditGameModalProps) {
       formData.set("winner_name", winnerName.trim());
       formData.set("generations", String(generations));
       formData.set("notes", notes.trim());
+      formData.set("moment_of_game", momentOfGame.trim());
+      formData.set("map_name", mapName);
+      formData.set("expansions", JSON.stringify(expansions));
       formData.set("players", JSON.stringify(players));
 
       if (logFile) {
@@ -255,6 +265,71 @@ export function EditGameModal({ game, onSaved }: EditGameModalProps) {
                     value={generations}
                     onChange={(e) => setGenerations(Number.parseInt(e.target.value, 10) || 1)}
                     className="field-input tabular-nums"
+                  />
+                </div>
+              </div>
+
+              {/* Map, Expansions & Moment of the Game */}
+              <div className="space-y-3 rounded border border-line bg-oxide p-4">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-xs font-semibold text-muted">Map:</span>
+                  {TM_MAPS.map((m) => {
+                    const active = mapName === m;
+                    return (
+                      <button
+                        key={m}
+                        type="button"
+                        onClick={() => setMapName(active ? "" : m)}
+                        className={`min-h-[30px] cursor-pointer rounded border px-2.5 text-xs font-semibold transition-colors ${
+                          active
+                            ? "border-accent bg-accent text-oxide"
+                            : "border-line bg-panel text-ink-soft hover:border-accent hover:text-ink"
+                        }`}
+                      >
+                        {m}
+                      </button>
+                    );
+                  })}
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-xs font-semibold text-muted">Expansions:</span>
+                  {TM_EXPANSIONS.map((exp) => {
+                    const active = expansions.includes(exp);
+                    return (
+                      <button
+                        key={exp}
+                        type="button"
+                        onClick={() =>
+                          setExpansions((prev) =>
+                            prev.includes(exp) ? prev.filter((x) => x !== exp) : [...prev, exp]
+                          )
+                        }
+                        className={`min-h-[30px] cursor-pointer rounded border px-2.5 text-xs font-semibold transition-colors ${
+                          active
+                            ? "border-accent bg-accent text-oxide"
+                            : "border-line bg-panel text-ink-soft hover:border-accent hover:text-ink"
+                        }`}
+                      >
+                        {exp}
+                      </button>
+                    );
+                  })}
+                </div>
+                <div>
+                  <label
+                    htmlFor="edit-moment"
+                    className="mb-1 block text-xs font-semibold text-muted"
+                  >
+                    Moment of the game
+                  </label>
+                  <input
+                    id="edit-moment"
+                    type="text"
+                    maxLength={400}
+                    value={momentOfGame}
+                    onChange={(e) => setMomentOfGame(e.target.value)}
+                    placeholder="Highlight play or turning point..."
+                    className="field-input"
                   />
                 </div>
               </div>

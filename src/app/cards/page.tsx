@@ -13,7 +13,8 @@ export default async function CardsMetaPage() {
   const { games } = await fetchAllGames();
   const cardStats = computeCardStats(games);
   const preludeStats = computePreludeStats(games);
-  const { milestones, awards } = computeMilestoneAwardStats(games);
+  const { milestones, awards, overallMilestoneWinRate, overallAwardFunderWinRate } =
+    computeMilestoneAwardStats(games);
   const attackStats = computeGlobalAttackStats(games);
 
   const totalCardPlays = cardStats.reduce((sum, c) => sum + c.plays, 0);
@@ -272,14 +273,39 @@ export default async function CardsMetaPage() {
       </section>
 
       {/* Milestone & Award Meta */}
-      <section className="space-y-4" aria-labelledby="ma-meta-heading">
-        <div>
-          <h2 id="ma-meta-heading" className="num m-0 text-[36px] leading-none text-ink">
-            Milestones &amp; Awards Timing
-          </h2>
-          <p className="mt-1 text-sm text-ink-soft">
-            Win rate and average claim/funding generation across all recorded Milestones and Awards.
-          </p>
+      <section className="space-y-5" aria-labelledby="ma-meta-heading">
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <h2 id="ma-meta-heading" className="num m-0 text-[36px] leading-none text-ink">
+              Milestone &amp; Award Meta Breakdown
+            </h2>
+            <p className="mt-1 text-sm text-ink-soft">
+              Win-rate correlation, claim/funding timing, and top specialists across all logged
+              Milestones and Awards.
+            </p>
+          </div>
+          {(milestones.length > 0 || awards.length > 0) && (
+            <div className="flex flex-wrap gap-6">
+              <div>
+                <div
+                  className="num text-[32px] leading-none"
+                  style={{ color: "var(--vp-milestones)" }}
+                >
+                  {Math.round(overallMilestoneWinRate * 100)}%
+                </div>
+                <div className="text-xs text-muted">milestone claimer win rate</div>
+              </div>
+              <div>
+                <div
+                  className="num text-[32px] leading-none"
+                  style={{ color: "var(--vp-awards)" }}
+                >
+                  {Math.round(overallAwardFunderWinRate * 100)}%
+                </div>
+                <div className="text-xs text-muted">award funder win rate</div>
+              </div>
+            </div>
+          )}
         </div>
 
         <div className="grid gap-6 lg:grid-cols-2">
@@ -302,34 +328,48 @@ export default async function CardsMetaPage() {
                 role="region"
                 aria-label="Milestone statistics"
               >
-                <table className="data-table min-w-[480px]">
+                <table className="data-table min-w-[540px]">
                   <thead>
                     <tr>
                       <th>Milestone</th>
                       <th>Claims</th>
-                      <th>Win rate</th>
-                      <th>Avg claim gen</th>
-                      <th>Gen range</th>
+                      <th>Win correlation</th>
+                      <th>Avg gen</th>
+                      <th>Top claimer</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {milestones.map((m) => (
-                      <tr key={m.name}>
-                        <th scope="row">{m.name}</th>
-                        <td className="tabular-nums text-ink">{m.claims}</td>
-                        <td className="tabular-nums font-semibold text-accent">
-                          {Math.round(m.winRate * 100)}%
-                        </td>
-                        <td className="num text-[22px] leading-none text-ink">
-                          Gen {m.avgClaimGen.toFixed(1)}
-                        </td>
-                        <td className="tabular-nums text-sm text-muted">
-                          {m.earliestGen === m.latestGen
-                            ? `Gen ${m.earliestGen}`
-                            : `Gen ${m.earliestGen}–${m.latestGen}`}
-                        </td>
-                      </tr>
-                    ))}
+                    {milestones.map((m) => {
+                      const pct = Math.round(m.winRate * 100);
+                      return (
+                        <tr key={m.name}>
+                          <th scope="row">{m.name}</th>
+                          <td className="tabular-nums text-ink">{m.claims}</td>
+                          <td>
+                            <div className="flex items-center gap-2.5">
+                              <div className="h-2 w-20 overflow-hidden rounded bg-oxide">
+                                <div
+                                  className="h-full"
+                                  style={{
+                                    width: `${pct}%`,
+                                    backgroundColor: "var(--vp-milestones)",
+                                  }}
+                                />
+                              </div>
+                              <span className="tabular-nums text-sm font-semibold text-ink">
+                                {pct}%
+                              </span>
+                            </div>
+                          </td>
+                          <td className="num text-[22px] leading-none text-ink">
+                            Gen {m.avgClaimGen.toFixed(1)}
+                          </td>
+                          <td className="text-sm text-ink-soft">
+                            {m.topClaimer ? `${m.topClaimer} (${m.topClaimerCount})` : "—"}
+                          </td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>
@@ -355,34 +395,48 @@ export default async function CardsMetaPage() {
                 role="region"
                 aria-label="Award statistics"
               >
-                <table className="data-table min-w-[480px]">
+                <table className="data-table min-w-[540px]">
                   <thead>
                     <tr>
                       <th>Award</th>
                       <th>Funded</th>
                       <th>Funder win rate</th>
-                      <th>Avg fund gen</th>
-                      <th>Gen range</th>
+                      <th>Avg gen</th>
+                      <th>Top funder</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {awards.map((a) => (
-                      <tr key={a.name}>
-                        <th scope="row">{a.name}</th>
-                        <td className="tabular-nums text-ink">{a.fundings}</td>
-                        <td className="tabular-nums font-semibold text-accent">
-                          {Math.round(a.winRate * 100)}%
-                        </td>
-                        <td className="num text-[22px] leading-none text-ink">
-                          Gen {a.avgFundGen.toFixed(1)}
-                        </td>
-                        <td className="tabular-nums text-sm text-muted">
-                          {a.earliestGen === a.latestGen
-                            ? `Gen ${a.earliestGen}`
-                            : `Gen ${a.earliestGen}–${a.latestGen}`}
-                        </td>
-                      </tr>
-                    ))}
+                    {awards.map((a) => {
+                      const pct = Math.round(a.winRate * 100);
+                      return (
+                        <tr key={a.name}>
+                          <th scope="row">{a.name}</th>
+                          <td className="tabular-nums text-ink">{a.fundings}</td>
+                          <td>
+                            <div className="flex items-center gap-2.5">
+                              <div className="h-2 w-20 overflow-hidden rounded bg-oxide">
+                                <div
+                                  className="h-full"
+                                  style={{
+                                    width: `${pct}%`,
+                                    backgroundColor: "var(--vp-awards)",
+                                  }}
+                                />
+                              </div>
+                              <span className="tabular-nums text-sm font-semibold text-ink">
+                                {pct}%
+                              </span>
+                            </div>
+                          </td>
+                          <td className="num text-[22px] leading-none text-ink">
+                            Gen {a.avgFundGen.toFixed(1)}
+                          </td>
+                          <td className="text-sm text-ink-soft">
+                            {a.topFunder ? `${a.topFunder} (${a.topFunderCount})` : "—"}
+                          </td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>

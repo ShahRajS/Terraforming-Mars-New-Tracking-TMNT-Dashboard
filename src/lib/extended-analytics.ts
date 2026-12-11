@@ -29,6 +29,9 @@ export interface MilestoneStat {
   avgClaimGen: number;
   earliestGen: number;
   latestGen: number;
+  topClaimer: string | null;
+  topClaimerCount: number;
+  avgVp: number;
 }
 
 export interface AwardStat {
@@ -39,11 +42,16 @@ export interface AwardStat {
   avgFundGen: number;
   earliestGen: number;
   latestGen: number;
+  topFunder: string | null;
+  topFunderCount: number;
+  avgVp: number;
 }
 
 export interface MilestoneAwardStats {
   milestones: MilestoneStat[];
   awards: AwardStat[];
+  overallMilestoneWinRate: number;
+  overallAwardFunderWinRate: number;
 }
 
 export interface AttackerStat {
@@ -299,12 +307,35 @@ export function computePreludeStats(games: GameRecord[]): PreludeStat[] {
 export function computeMilestoneAwardStats(games: GameRecord[]): MilestoneAwardStats {
   const milestoneAcc: Record<
     string,
-    { claims: number; wins: number; genSum: number; earliestGen: number; latestGen: number }
+    {
+      claims: number;
+      wins: number;
+      genSum: number;
+      earliestGen: number;
+      latestGen: number;
+      vpSum: number;
+      vpCount: number;
+      byPlayer: Record<string, number>;
+    }
   > = {};
   const awardAcc: Record<
     string,
-    { fundings: number; funderWins: number; genSum: number; earliestGen: number; latestGen: number }
+    {
+      fundings: number;
+      funderWins: number;
+      genSum: number;
+      earliestGen: number;
+      latestGen: number;
+      vpSum: number;
+      vpCount: number;
+      byPlayer: Record<string, number>;
+    }
   > = {};
+
+  let totalMilestoneClaims = 0;
+  let totalMilestoneWins = 0;
+  let totalAwardFundings = 0;
+  let totalAwardFunderWins = 0;
 
   for (const game of games) {
     const log = game.log_summary;
@@ -320,6 +351,9 @@ export function computeMilestoneAwardStats(games: GameRecord[]): MilestoneAwardS
           genSum: 0,
           earliestGen: Infinity,
           latestGen: -Infinity,
+          vpSum: 0,
+          vpCount: 0,
+          byPlayer: {},
         };
       }
       const row = milestoneAcc[name];
@@ -327,12 +361,24 @@ export function computeMilestoneAwardStats(games: GameRecord[]): MilestoneAwardS
       const isWinner = playerRow
         ? playerRow.placement === 1
         : game.winner_name.trim().toLowerCase() === m.player.trim().toLowerCase();
+      const canonicalPlayer = playerRow?.player_name ?? m.player.trim();
 
       row.claims += 1;
-      if (isWinner) row.wins += 1;
+      totalMilestoneClaims += 1;
+      if (isWinner) {
+        row.wins += 1;
+        totalMilestoneWins += 1;
+      }
       row.genSum += m.generation;
       if (m.generation < row.earliestGen) row.earliestGen = m.generation;
       if (m.generation > row.latestGen) row.latestGen = m.generation;
+      if (playerRow) {
+        row.vpSum += playerRow.total;
+        row.vpCount += 1;
+      }
+      if (canonicalPlayer) {
+        row.byPlayer[canonicalPlayer] = (row.byPlayer[canonicalPlayer] ?? 0) + 1;
+      }
     }
 
     for (const a of log.awards) {
@@ -345,6 +391,9 @@ export function computeMilestoneAwardStats(games: GameRecord[]): MilestoneAwardS
           genSum: 0,
           earliestGen: Infinity,
           latestGen: -Infinity,
+          vpSum: 0,
+          vpCount: 0,
+          byPlayer: {},
         };
       }
       const row = awardAcc[name];
@@ -352,52 +401,95 @@ export function computeMilestoneAwardStats(games: GameRecord[]): MilestoneAwardS
       const isWinner = playerRow
         ? playerRow.placement === 1
         : game.winner_name.trim().toLowerCase() === a.player.trim().toLowerCase();
+      const canonicalPlayer = playerRow?.player_name ?? a.player.trim();
 
       row.fundings += 1;
-      if (isWinner) row.funderWins += 1;
+      totalAwardFundings += 1;
+      if (isWinner) {
+        row.funderWins += 1;
+        totalAwardFunderWins += 1;
+      }
       row.genSum += a.generation;
       if (a.generation < row.earliestGen) row.earliestGen = a.generation;
       if (a.generation > row.latestGen) row.latestGen = a.generation;
+      if (playerRow) {
+        row.vpSum += playerRow.total;
+        row.vpCount += 1;
+      }
+      if (canonicalPlayer) {
+        row.byPlayer[canonicalPlayer] = (row.byPlayer[canonicalPlayer] ?? 0) + 1;
+      }
     }
   }
 
+  const pickTop = (byPlayer: Record<string, number>): { name: string | null; count: number } => {
+    let bestName: string | null = null;
+    let bestCount = 0;
+    for (const [p, c] of Object.entries(byPlayer)) {
+      if (c > bestCount || (c === bestCount && bestName && p.localeCompare(bestName) < 0)) {
+        bestName = p;
+        bestCount = c;
+      }
+    }
+    return { name: bestName, count: bestCount };
+  };
+
   const milestones: MilestoneStat[] = Object.entries(milestoneAcc)
-    .map(([name, s]) => ({
-      name,
-      claims: s.claims,
-      wins: s.wins,
-      winRate: s.claims > 0 ? s.wins / s.claims : 0,
-      avgClaimGen: s.claims > 0 ? s.genSum / s.claims : 0,
-      earliestGen: s.earliestGen === Infinity ? 0 : s.earliestGen,
-      latestGen: s.latestGen === -Infinity ? 0 : s.latestGen,
-    }))
+    .map(([name, s]) => {
+      const top = pickTop(s.byPlayer);
+      return {
+        name,
+        claims: s.claims,
+        wins: s.wins,
+        winRate: s.claims > 0 ? s.wins / s.claims : 0,
+        avgClaimGen: s.claims > 0 ? s.genSum / s.claims : 0,
+        earliestGen: s.earliestGen === Infinity ? 0 : s.earliestGen,
+        latestGen: s.latestGen === -Infinity ? 0 : s.latestGen,
+        topClaimer: top.name,
+        topClaimerCount: top.count,
+        avgVp: s.vpCount > 0 ? s.vpSum / s.vpCount : 0,
+      };
+    })
     .sort(
       (a, b) =>
-        b.claims - a.claims ||
         b.winRate - a.winRate ||
+        b.claims - a.claims ||
         a.avgClaimGen - b.avgClaimGen ||
         a.name.localeCompare(b.name)
     );
 
   const awards: AwardStat[] = Object.entries(awardAcc)
-    .map(([name, s]) => ({
-      name,
-      fundings: s.fundings,
-      funderWins: s.funderWins,
-      winRate: s.fundings > 0 ? s.funderWins / s.fundings : 0,
-      avgFundGen: s.fundings > 0 ? s.genSum / s.fundings : 0,
-      earliestGen: s.earliestGen === Infinity ? 0 : s.earliestGen,
-      latestGen: s.latestGen === -Infinity ? 0 : s.latestGen,
-    }))
+    .map(([name, s]) => {
+      const top = pickTop(s.byPlayer);
+      return {
+        name,
+        fundings: s.fundings,
+        funderWins: s.funderWins,
+        winRate: s.fundings > 0 ? s.funderWins / s.fundings : 0,
+        avgFundGen: s.fundings > 0 ? s.genSum / s.fundings : 0,
+        earliestGen: s.earliestGen === Infinity ? 0 : s.earliestGen,
+        latestGen: s.latestGen === -Infinity ? 0 : s.latestGen,
+        topFunder: top.name,
+        topFunderCount: top.count,
+        avgVp: s.vpCount > 0 ? s.vpSum / s.vpCount : 0,
+      };
+    })
     .sort(
       (a, b) =>
-        b.fundings - a.fundings ||
         b.winRate - a.winRate ||
+        b.fundings - a.fundings ||
         a.avgFundGen - b.avgFundGen ||
         a.name.localeCompare(b.name)
     );
 
-  return { milestones, awards };
+  return {
+    milestones,
+    awards,
+    overallMilestoneWinRate:
+      totalMilestoneClaims > 0 ? totalMilestoneWins / totalMilestoneClaims : 0,
+    overallAwardFunderWinRate:
+      totalAwardFundings > 0 ? totalAwardFunderWins / totalAwardFundings : 0,
+  };
 }
 
 export function computeGlobalAttackStats(games: GameRecord[]): GlobalAttackStats {

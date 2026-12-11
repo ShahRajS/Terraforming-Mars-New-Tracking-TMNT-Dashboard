@@ -5,6 +5,7 @@ import {
   computePlacements,
   validateExtractedGame,
 } from "@/lib/extractor";
+import { normalizeExpansions, normalizeMapName } from "@/lib/game-metadata";
 import { parseGameLog } from "@/lib/log-parser";
 import { scanGameLogText } from "@/lib/log-security";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
@@ -94,6 +95,12 @@ export async function PATCH(
 
   let notesProvided = false;
   let notesValue: string | null = null;
+  let momentProvided = false;
+  let momentValue: string | null = null;
+  let mapProvided = false;
+  let mapValue: string | null = null;
+  let expansionsProvided = false;
+  let expansionsValue: string[] = [];
   let generationsProvided = false;
   let generationsValue = existingGame.generations as number;
   let winnerProvided = false;
@@ -110,6 +117,24 @@ export async function PATCH(
         notesProvided = true;
         const raw = String(formData.get("notes") ?? "").trim();
         notesValue = raw.length > 0 ? raw : null;
+      }
+      if (formData.has("moment_of_game")) {
+        momentProvided = true;
+        const raw = String(formData.get("moment_of_game") ?? "").trim().slice(0, 400);
+        momentValue = raw.length > 0 ? raw : null;
+      }
+      if (formData.has("map_name")) {
+        mapProvided = true;
+        mapValue = normalizeMapName(String(formData.get("map_name") ?? ""));
+      }
+      if (formData.has("expansions")) {
+        expansionsProvided = true;
+        const rawExp = String(formData.get("expansions") ?? "").trim();
+        try {
+          expansionsValue = rawExp ? normalizeExpansions(JSON.parse(rawExp)) : [];
+        } catch {
+          expansionsValue = normalizeExpansions(rawExp.split(","));
+        }
       }
       if (formData.has("generations")) {
         generationsProvided = true;
@@ -139,6 +164,20 @@ export async function PATCH(
         notesProvided = true;
         const raw = typeof body.notes === "string" ? body.notes.trim() : "";
         notesValue = raw.length > 0 ? raw : null;
+      }
+      if ("moment_of_game" in body) {
+        momentProvided = true;
+        const raw =
+          typeof body.moment_of_game === "string" ? body.moment_of_game.trim().slice(0, 400) : "";
+        momentValue = raw.length > 0 ? raw : null;
+      }
+      if ("map_name" in body) {
+        mapProvided = true;
+        mapValue = normalizeMapName(typeof body.map_name === "string" ? body.map_name : null);
+      }
+      if ("expansions" in body) {
+        expansionsProvided = true;
+        expansionsValue = normalizeExpansions(body.expansions);
       }
       if ("generations" in body) {
         generationsProvided = true;
@@ -175,6 +214,9 @@ export async function PATCH(
 
   const gameUpdates: Record<string, unknown> = {};
   if (notesProvided) gameUpdates.notes = notesValue;
+  if (momentProvided) gameUpdates.moment_of_game = momentValue;
+  if (mapProvided) gameUpdates.map_name = mapValue;
+  if (expansionsProvided) gameUpdates.expansions = expansionsValue;
   if (generationsProvided) gameUpdates.generations = generationsValue;
   if (winnerProvided) gameUpdates.winner_name = winnerValue;
 
@@ -283,11 +325,31 @@ export async function PATCH(
   }
 
   if (Object.keys(gameUpdates).length > 0) {
-    const { error: updateErr } = await supabase
+    let { error: updateErr } = await supabase
       .from("games")
       .update(gameUpdates)
       .eq("id", id)
       .eq("uploader_id", user.id);
+
+    if (
+      updateErr &&
+      (updateErr.code === "42703" || /column|schema cache/i.test(updateErr.message))
+    ) {
+      const safeUpdates = { ...gameUpdates };
+      delete safeUpdates.map_name;
+      delete safeUpdates.expansions;
+      delete safeUpdates.moment_of_game;
+      if (Object.keys(safeUpdates).length > 0) {
+        const retry = await supabase
+          .from("games")
+          .update(safeUpdates)
+          .eq("id", id)
+          .eq("uploader_id", user.id);
+        updateErr = retry.error;
+      } else {
+        updateErr = null;
+      }
+    }
 
     if (updateErr) {
       return NextResponse.json({ error: updateErr.message }, { status: 500 });

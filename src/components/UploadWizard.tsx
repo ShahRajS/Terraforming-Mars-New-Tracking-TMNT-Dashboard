@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { HexButton } from "@/components/HexButton";
 import { computeComponentSum, validateExtractedGame } from "@/lib/extractor";
+import { TM_EXPANSIONS, TM_MAPS } from "@/lib/game-metadata";
 import { buildManualTemplate, extractGameLocallyInBrowser } from "@/lib/local-ocr";
 import { parseGameLog } from "@/lib/log-parser";
 import { scanGameLogText, type LogThreatFinding } from "@/lib/log-security";
@@ -35,6 +36,9 @@ export function UploadWizard({ demoMode }: UploadWizardProps) {
 
   const [extracted, setExtracted] = useState<ExtractedGame | null>(null);
   const [logSummary, setLogSummary] = useState<ParsedGameLog | null>(null);
+  const [mapName, setMapName] = useState<string>("");
+  const [expansions, setExpansions] = useState<string[]>([]);
+  const [momentOfGame, setMomentOfGame] = useState("");
   const [notes, setNotes] = useState("");
   const [playedAt, setPlayedAt] = useState(() => new Date().toISOString().slice(0, 16));
   const [dragActive, setDragActive] = useState(false);
@@ -149,7 +153,12 @@ export function UploadWizard({ demoMode }: UploadWizardProps) {
       );
       return { summary: null, blocked: true };
     }
-    return { summary: parseGameLog(scan.sanitizedText), blocked: false };
+    const summary = parseGameLog(scan.sanitizedText);
+    if (summary.detectedMap) setMapName(summary.detectedMap);
+    if (summary.detectedExpansions && summary.detectedExpansions.length > 0) {
+      setExpansions(summary.detectedExpansions);
+    }
+    return { summary, blocked: false };
   }
 
   async function handleLocalOcr() {
@@ -246,6 +255,15 @@ export function UploadWizard({ demoMode }: UploadWizardProps) {
       setLogSummary(parsedLog);
       setImportedHerokuId(data.herokuGameId || trimmed);
       setHerokuWarnings(Array.isArray(data.warnings) ? data.warnings : []);
+      if (data.game?.map_name || parsedLog?.detectedMap) {
+        setMapName(data.game?.map_name || parsedLog?.detectedMap || "");
+      }
+      const detectedExps = Array.from(
+        new Set([...(data.game?.expansions ?? []), ...(parsedLog?.detectedExpansions ?? [])])
+      );
+      if (detectedExps.length > 0) {
+        setExpansions(detectedExps);
+      }
       setMethodBadge(`Heroku API import (${data.herokuGameId || trimmed})`);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Network error while contacting Heroku import.");
@@ -255,20 +273,10 @@ export function UploadWizard({ demoMode }: UploadWizardProps) {
     }
   }
 
-  function toggleNoteTag(tag: string) {
-    setNotes((prev) => {
-      const parts = prev
-        .split(",")
-        .map((s) => s.trim())
-        .filter(Boolean);
-      const existsIdx = parts.findIndex((p) => p.toLowerCase() === tag.toLowerCase());
-      if (existsIdx >= 0) {
-        parts.splice(existsIdx, 1);
-      } else {
-        parts.push(tag);
-      }
-      return parts.join(", ");
-    });
+  function toggleExpansion(exp: string) {
+    setExpansions((prev) =>
+      prev.includes(exp) ? prev.filter((item) => item !== exp) : [...prev, exp]
+    );
   }
 
   function applyLeagueTag(raw: string) {
@@ -373,6 +381,9 @@ export function UploadWizard({ demoMode }: UploadWizardProps) {
       }
       fd.append("game", JSON.stringify(payloadToSave));
       fd.append("notes", notes);
+      fd.append("momentOfGame", momentOfGame);
+      fd.append("mapName", mapName);
+      fd.append("expansions", JSON.stringify(expansions));
       fd.append("playedAt", playedAt);
 
       const res = await fetch("/api/games", { method: "POST", body: fd });
@@ -887,37 +898,40 @@ export function UploadWizard({ demoMode }: UploadWizardProps) {
             </div>
           )}
 
-          <div className="space-y-3">
+          <div className="space-y-4">
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-xs font-semibold uppercase tracking-wide text-muted">Map:</span>
-              {["Tharsis", "Hellas", "Elysium", "Amazonis", "Vastitas"].map((mapName) => {
-                const active = notes.toLowerCase().includes(mapName.toLowerCase());
+              {TM_MAPS.map((m) => {
+                const active = mapName === m;
                 return (
                   <button
-                    key={mapName}
+                    key={m}
                     type="button"
-                    onClick={() => toggleNoteTag(mapName)}
-                    className={`min-h-[30px] cursor-pointer rounded border px-2.5 text-xs font-semibold transition-colors ${
+                    onClick={() => setMapName(active ? "" : m)}
+                    className={`min-h-[34px] cursor-pointer rounded border px-3 text-xs font-semibold transition-colors ${
                       active
                         ? "border-accent bg-accent text-oxide"
                         : "border-line bg-oxide text-ink-soft hover:border-accent hover:text-ink"
                     }`}
                   >
-                    {mapName}
+                    {m}
                   </button>
                 );
               })}
-              <span className="ml-2 text-xs font-semibold uppercase tracking-wide text-muted">
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-xs font-semibold uppercase tracking-wide text-muted">
                 Expansions:
               </span>
-              {["Prelude", "Venus", "Colonies", "Turmoil", "Promo"].map((exp) => {
-                const active = notes.toLowerCase().includes(exp.toLowerCase());
+              {TM_EXPANSIONS.map((exp) => {
+                const active = expansions.includes(exp);
                 return (
                   <button
                     key={exp}
                     type="button"
-                    onClick={() => toggleNoteTag(exp)}
-                    className={`min-h-[30px] cursor-pointer rounded border px-2.5 text-xs font-semibold transition-colors ${
+                    onClick={() => toggleExpansion(exp)}
+                    className={`min-h-[34px] cursor-pointer rounded border px-3 text-xs font-semibold transition-colors ${
                       active
                         ? "border-accent bg-accent text-oxide"
                         : "border-line bg-oxide text-ink-soft hover:border-accent hover:text-ink"
@@ -927,6 +941,21 @@ export function UploadWizard({ demoMode }: UploadWizardProps) {
                   </button>
                 );
               })}
+            </div>
+
+            <div>
+              <label htmlFor="moment-input" className="mb-1 block text-sm text-ink-soft">
+                Moment of the game (optional highlight)
+              </label>
+              <input
+                id="moment-input"
+                type="text"
+                maxLength={400}
+                value={momentOfGame}
+                onChange={(e) => setMomentOfGame(e.target.value)}
+                placeholder="e.g., Rishi dropped 3 Jovians on Gen 11 for +24 VP"
+                className="field-input"
+              />
             </div>
 
             <div className="grid gap-4 sm:grid-cols-3">
@@ -939,7 +968,7 @@ export function UploadWizard({ demoMode }: UploadWizardProps) {
                   type="text"
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
-                  placeholder="Hellas, Prelude, Colonies, [League: Spring 2026]"
+                  placeholder="House rules, draft notes, [League: Spring 2026]"
                   className="field-input"
                 />
               </div>
@@ -959,9 +988,9 @@ export function UploadWizard({ demoMode }: UploadWizardProps) {
             </div>
           </div>
 
-          {!screenshotFile && (
+          {!screenshotFile && !importedHerokuId && (
             <p className="text-sm text-muted">
-              Attach a standings screenshot in Step 1 above before publishing this imported game.
+              Attach a standings screenshot or import a Heroku /the-end link in Step 1 before publishing.
             </p>
           )}
 
@@ -972,12 +1001,18 @@ export function UploadWizard({ demoMode }: UploadWizardProps) {
                 setExtracted(null);
                 setLogSummary(null);
                 setMethodBadge(null);
+                setMapName("");
+                setExpansions([]);
+                setMomentOfGame("");
               }}
               className="inline-flex min-h-[44px] cursor-pointer items-center rounded border border-line bg-oxide px-4 py-2 text-sm font-semibold text-ink-soft hover:text-ink"
             >
               Reset
             </button>
-            <HexButton disabled={publishing || !screenshotFile} onClick={handlePublish}>
+            <HexButton
+              disabled={publishing || (!screenshotFile && !importedHerokuId)}
+              onClick={handlePublish}
+            >
               {publishing ? "Publishing..." : "Publish game"}
             </HexButton>
           </div>

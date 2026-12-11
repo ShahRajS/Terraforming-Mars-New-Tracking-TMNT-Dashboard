@@ -1,11 +1,17 @@
 import crypto from "crypto";
 import { NextResponse } from "next/server";
+import { computeLeaderboard, computeRecords } from "@/lib/analytics";
 import { fetchAllGames } from "@/lib/data";
+import {
+  buildGamePublishedDiscordPayload,
+  postDiscordWebhook,
+} from "@/lib/discord-webhook";
 import {
   buildGameFingerprint,
   computePlacements,
   validateExtractedGame,
 } from "@/lib/extractor";
+import { normalizeExpansions, normalizeMapName } from "@/lib/game-metadata";
 import { parseGameLog } from "@/lib/log-parser";
 import { scanGameLogText } from "@/lib/log-security";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
@@ -56,6 +62,17 @@ export async function POST(request: Request) {
     const pastedLogRaw = formData.get("logText");
     const gameJsonRaw = formData.get("game");
     const notes = String(formData.get("notes") ?? "").trim() || null;
+    const momentOfGame = String(formData.get("momentOfGame") ?? "").trim().slice(0, 400) || null;
+    const mapNameRaw = String(formData.get("mapName") ?? "").trim();
+    const expansionsRaw = formData.get("expansions");
+    let parsedExpansions: string[] = [];
+    if (typeof expansionsRaw === "string" && expansionsRaw.trim()) {
+      try {
+        parsedExpansions = normalizeExpansions(JSON.parse(expansionsRaw));
+      } catch {
+        parsedExpansions = normalizeExpansions(expansionsRaw.split(","));
+      }
+    }
     const playedAtRaw = String(formData.get("playedAt") ?? "").trim();
     const submittedHerokuIdRaw = String(formData.get("herokuGameId") ?? "").trim();
     const submittedHerokuId = /^[a-zA-Z0-9_-]{8,24}$/.test(submittedHerokuIdRaw)
@@ -173,24 +190,53 @@ export async function POST(request: Request) {
     }
 
     const playedAt = playedAtRaw ? new Date(playedAtRaw).toISOString() : new Date().toISOString();
+    const resolvedMapName =
+      normalizeMapName(mapNameRaw) ??
+      normalizeMapName(game.map_name) ??
+      logSummary?.detectedMap ??
+      null;
+    const resolvedExpansions =
+      parsedExpansions.length > 0
+        ? parsedExpansions
+        : normalizeExpansions(game.expansions ?? logSummary?.detectedExpansions ?? []);
 
-    const { data: insertedGame, error: gameErr } = await supabase
+    const baseInsert = {
+      played_at: playedAt,
+      generations: game.generations,
+      winner_name: game.winner,
+      heroku_game_id: herokuGameId,
+      image_hash: imageHash,
+      fingerprint,
+      screenshot_url: screenshotUrl,
+      log_url: logUrl,
+      log_summary: logSummary,
+      notes,
+      uploader_id: user.id,
+    };
+
+    let { data: insertedGame, error: gameErr } = await supabase
       .from("games")
       .insert({
-        played_at: playedAt,
-        generations: game.generations,
-        winner_name: game.winner,
-        heroku_game_id: herokuGameId,
-        image_hash: imageHash,
-        fingerprint,
-        screenshot_url: screenshotUrl,
-        log_url: logUrl,
-        log_summary: logSummary,
-        notes,
-        uploader_id: user.id,
+        ...baseInsert,
+        map_name: resolvedMapName,
+        expansions: resolvedExpansions,
+        moment_of_game: momentOfGame,
       })
       .select("id")
       .single();
+
+    if (
+      gameErr &&
+      (gameErr.code === "42703" || /column|schema cache/i.test(gameErr.message))
+    ) {
+      const retry = await supabase
+        .from("games")
+        .insert(baseInsert)
+        .select("id")
+        .single();
+      insertedGame = retry.data;
+      gameErr = retry.error;
+    }
 
     if (gameErr || !insertedGame) {
       return NextResponse.json(
@@ -226,6 +272,56 @@ export async function POST(request: Request) {
         { error: `Failed to save player standings: ${playersErr.message}` },
         { status: 500 }
       );
+    }
+
+    // Best-effort Discord webhook notification (non-blocking for upload success)
+    try {
+      const { data: profileRow } = await supabase
+        .from("profiles")
+        .select("discord_webhook_url")
+        .eq("id", user.id)
+        .maybeSingle();
+
+      const webhookUrl =
+        ((profileRow?.discord_webhook_url as string | null) ?? "").trim() ||
+        (process.env.DISCORD_WEBHOOK_URL ?? "").trim();
+
+      if (webhookUrl) {
+        const { games: allAfter } = await fetchAllGames();
+        const savedGame = allAfter.find((g) => g.id === insertedGame.id);
+        if (savedGame) {
+          const gamesBefore = allAfter.filter((g) => g.id !== insertedGame.id);
+          const beforeElo = new Map(computeLeaderboard(gamesBefore).map((e) => [e.name, e.elo]));
+          const afterElo = new Map(computeLeaderboard(allAfter).map((e) => [e.name, e.elo]));
+          const eloDeltas: Record<string, number> = {};
+          for (const p of savedGame.players) {
+            const prev = beforeElo.get(p.player_name) ?? 1500;
+            const next = afterElo.get(p.player_name) ?? prev;
+            eloDeltas[p.player_name] = next - prev;
+          }
+
+          const prevRecMap = new Map(computeRecords(gamesBefore).map((r) => [r.label, r]));
+          const nextRecs = computeRecords(allAfter);
+          const brokenRecords: string[] = [];
+          for (const rec of nextRecs) {
+            const prev = prevRecMap.get(rec.label);
+            if (rec.gameId === savedGame.id && (!prev || rec.value > prev.value)) {
+              brokenRecords.push(`${rec.label}: ${rec.value} ${rec.unit} by ${rec.player}`);
+            }
+          }
+
+          const origin = new URL(request.url).origin;
+          const payload = buildGamePublishedDiscordPayload({
+            game: savedGame,
+            gameUrl: `${origin}/games/${savedGame.id}`,
+            eloDeltas,
+            brokenRecords,
+          });
+          await postDiscordWebhook(webhookUrl, payload);
+        }
+      }
+    } catch {
+      // Never fail the game publish if Discord notification fails
     }
 
     return NextResponse.json({ id: insertedGame.id, warnings }, { status: 201 });

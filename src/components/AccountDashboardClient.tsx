@@ -36,6 +36,9 @@ export function AccountDashboardClient({
   const [favoriteColor, setFavoriteColor] = useState(profile.favorite_color ?? "");
   const [favoriteCard, setFavoriteCard] = useState(profile.favorite_card ?? "");
   const [favoriteCorp, setFavoriteCorp] = useState(profile.favorite_corporation ?? "");
+  const [discordWebhookUrl, setDiscordWebhookUrl] = useState(profile.discord_webhook_url ?? "");
+  const [testingWebhook, setTestingWebhook] = useState(false);
+  const [webhookStatus, setWebhookStatus] = useState<{ ok: boolean; text: string } | null>(null);
 
   const [savingProfile, setSavingProfile] = useState(false);
   const [profileMsg, setProfileMsg] = useState<string | null>(null);
@@ -83,6 +86,7 @@ export function AccountDashboardClient({
           favorite_color: favoriteColor,
           favorite_card: favoriteCard,
           favorite_corporation: favoriteCorp,
+          discord_webhook_url: discordWebhookUrl,
         }),
       });
       const data = await res.json();
@@ -96,6 +100,35 @@ export function AccountDashboardClient({
       setProfileErr(err instanceof Error ? err.message : "Failed to save profile.");
     } finally {
       setSavingProfile(false);
+    }
+  }
+
+  async function handleTestWebhook() {
+    setWebhookStatus(null);
+    if (!discordWebhookUrl.trim()) {
+      setWebhookStatus({ ok: false, text: "Paste a Discord webhook URL first." });
+      return;
+    }
+    setTestingWebhook(true);
+    try {
+      const res = await fetch("/api/discord-test", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ webhookUrl: discordWebhookUrl.trim() }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setWebhookStatus({ ok: false, text: data.error || "Could not send test embed." });
+      } else {
+        setWebhookStatus({ ok: true, text: "Test embed sent to your Discord channel!" });
+      }
+    } catch (err) {
+      setWebhookStatus({
+        ok: false,
+        text: err instanceof Error ? err.message : "Failed to reach Discord.",
+      });
+    } finally {
+      setTestingWebhook(false);
     }
   }
 
@@ -341,6 +374,44 @@ export function AccountDashboardClient({
               Your favorite corporation appears under your name in the dashboard average VP hex
               breakdown.
             </p>
+
+            <div className="space-y-2 border-t border-line pt-4">
+              <label htmlFor="acc-discord" className="block text-sm font-semibold text-ink">
+                Discord webhook URL (optional auto-post)
+              </label>
+              <div className="flex flex-wrap gap-2">
+                <input
+                  id="acc-discord"
+                  type="url"
+                  value={discordWebhookUrl}
+                  onChange={(e) => setDiscordWebhookUrl(e.target.value)}
+                  placeholder="https://discord.com/api/webhooks/..."
+                  className="field-input flex-1 min-w-[220px]"
+                />
+                <button
+                  type="button"
+                  onClick={handleTestWebhook}
+                  disabled={testingWebhook || !discordWebhookUrl.trim()}
+                  className="inline-flex min-h-[44px] cursor-pointer items-center rounded border border-line bg-oxide px-4 py-2 text-sm font-semibold text-ink transition-colors hover:border-accent hover:text-accent disabled:opacity-50"
+                >
+                  {testingWebhook ? "Sending..." : "Test webhook"}
+                </button>
+              </div>
+              <p className="text-xs text-muted">
+                When you publish a game, Mars Ledger automatically posts a match card (winner, VP
+                standings, Elo deltas, and broken Hall of Records) to this Discord channel.
+              </p>
+              {webhookStatus && (
+                <p
+                  role="status"
+                  className={`text-xs font-semibold ${
+                    webhookStatus.ok ? "text-vp-greenery" : "text-[#F4B4A8]"
+                  }`}
+                >
+                  {webhookStatus.text}
+                </p>
+              )}
+            </div>
 
             <div className="pt-2">
               <HexButton type="submit" disabled={savingProfile}>

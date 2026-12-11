@@ -9,6 +9,8 @@ import { computePlayerAchievements } from "@/lib/achievements";
 import { computeCorpStats, computeLeaderboard } from "@/lib/analytics";
 import { fetchAllGames, fetchAllProfiles } from "@/lib/data";
 import { formatSeconds } from "@/lib/extractor";
+import { computePlayerSwingSummary } from "@/lib/swings";
+import { computePlayerCorpSynergy } from "@/lib/synergy";
 
 export const dynamic = "force-dynamic";
 
@@ -34,6 +36,11 @@ export default async function PlayerProfilePage({
       p.display_name.toLowerCase() === lowerName
   );
   const achievements = computePlayerAchievements(games, entry.name);
+  const swingSummary = computePlayerSwingSummary(games, entry.name);
+  const synergyData = computePlayerCorpSynergy(games);
+  const synergyProfile = synergyData.profiles.find(
+    (p) => p.player.toLowerCase() === entry.name.toLowerCase()
+  );
 
   const playerGames = games
     .filter((g) =>
@@ -68,14 +75,22 @@ export default async function PlayerProfilePage({
         >
           Back to players
         </Link>
-        <div className="mt-1 flex flex-wrap items-baseline gap-4">
-          <h1 className="num m-0 text-[52px] leading-[0.95] text-ink sm:text-[64px]">
-            {entry.name}
-          </h1>
-          <span className="num text-[32px] leading-none text-accent">
-            {entry.elo} Elo
-          </span>
-          {entry.games < 3 && <span className="text-sm text-muted">provisional</span>}
+        <div className="mt-1 flex flex-wrap items-baseline justify-between gap-4">
+          <div className="flex flex-wrap items-baseline gap-4">
+            <h1 className="num m-0 text-[52px] leading-[0.95] text-ink sm:text-[64px]">
+              {entry.name}
+            </h1>
+            <span className="num text-[32px] leading-none text-accent">
+              {entry.elo} Elo
+            </span>
+            {entry.games < 3 && <span className="text-sm text-muted">provisional</span>}
+          </div>
+          <Link
+            href={`/players/compare?a=${encodeURIComponent(entry.name)}`}
+            className="inline-flex min-h-[44px] items-center rounded border border-line bg-panel px-4 py-2 text-sm font-semibold text-ink transition-colors hover:border-accent hover:text-accent"
+          >
+            Compare H2H
+          </Link>
         </div>
         <PlayerFavoritesStrip
           favoriteColor={profile?.favorite_color}
@@ -109,7 +124,54 @@ export default async function PlayerProfilePage({
           </div>
           <div className="text-muted">average timed duration</div>
         </div>
+        {swingSummary.biggestSurge && (
+          <div>
+            <div className="num text-[44px] leading-none text-accent">
+              +{swingSummary.biggestSurge.delta} VP
+            </div>
+            <div className="text-muted">
+              best single-gen surge (Gen {swingSummary.biggestSurge.generation})
+            </div>
+          </div>
+        )}
+        {swingSummary.comebackWins > 0 && (
+          <div>
+            <div className="num text-[44px] leading-none text-vp-greenery">
+              {swingSummary.comebackWins}
+            </div>
+            <div className="text-muted">
+              comeback {swingSummary.comebackWins === 1 ? "win" : "wins"}
+            </div>
+          </div>
+        )}
       </section>
+
+      {(synergyProfile?.signatureCorp || synergyProfile?.cursedCorp) && (
+        <section className="flex flex-wrap gap-4">
+          {synergyProfile.signatureCorp && (
+            <div className="rounded border border-vp-greenery/50 bg-panel px-4 py-3 text-sm">
+              <span className="text-xs font-semibold text-muted">Signature corp · </span>
+              <strong className="text-vp-greenery">
+                {synergyProfile.signatureCorp.corporation}
+              </strong>{" "}
+              <span className="tabular-nums text-ink-soft">
+                ({synergyProfile.signatureCorp.wins}W/{synergyProfile.signatureCorp.games}G, avg{" "}
+                {synergyProfile.signatureCorp.avgVp.toFixed(1)} VP)
+              </span>
+            </div>
+          )}
+          {synergyProfile.cursedCorp && (
+            <div className="rounded border border-[#A43B2E]/50 bg-panel px-4 py-3 text-sm">
+              <span className="text-xs font-semibold text-muted">Cursed corp · </span>
+              <strong className="text-[#F4B4A8]">{synergyProfile.cursedCorp.corporation}</strong>{" "}
+              <span className="tabular-nums text-ink-soft">
+                (0W/{synergyProfile.cursedCorp.games}G, avg{" "}
+                {synergyProfile.cursedCorp.avgVp.toFixed(1)} VP)
+              </span>
+            </div>
+          )}
+        </section>
+      )}
 
       {/* Average VP Hex Cluster + Score Trend */}
       <div className="grid gap-6 lg:grid-cols-12">

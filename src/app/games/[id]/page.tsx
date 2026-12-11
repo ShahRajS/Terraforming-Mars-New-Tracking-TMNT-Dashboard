@@ -9,6 +9,7 @@ import { HexClusterChart, type HexClusterPlayer } from "@/components/HexClusterC
 import { ShareGameButton } from "@/components/ShareGameButton";
 import { fetchGameById, getAuthSession } from "@/lib/data";
 import { formatSeconds } from "@/lib/extractor";
+import { computeGameSwings } from "@/lib/swings";
 
 export const dynamic = "force-dynamic";
 
@@ -23,6 +24,7 @@ export default async function GameDetailPage({
   if (!game) notFound();
 
   const isOwner = Boolean(session.user && session.user.id === game.uploader_id);
+  const swings = computeGameSwings(game);
 
   const clusterPlayers: HexClusterPlayer[] = game.players.map((p) => ({
     name: p.player_name,
@@ -52,9 +54,26 @@ export default async function GameDetailPage({
             {game.winner_name} won in {game.generations}{" "}
             {game.generations === 1 ? "generation" : "generations"}
           </h1>
-          <div className="mt-2 flex flex-wrap items-center gap-x-6 gap-y-1 text-sm text-muted">
+          <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-muted">
             <span className="tabular-nums">Played {game.played_at.slice(0, 10)}</span>
             {game.heroku_game_id && <span>Game ID {game.heroku_game_id}</span>}
+            {game.map_name && (
+              <Link
+                href={`/games?map=${encodeURIComponent(game.map_name)}`}
+                className="rounded border border-accent/60 bg-panel px-2.5 py-0.5 text-xs font-semibold text-ink transition-colors hover:border-accent hover:text-accent"
+              >
+                Map: {game.map_name}
+              </Link>
+            )}
+            {(game.expansions ?? []).map((exp) => (
+              <Link
+                key={exp}
+                href={`/games?expansion=${encodeURIComponent(exp)}`}
+                className="rounded border border-line bg-panel px-2.5 py-0.5 text-xs font-semibold text-ink-soft transition-colors hover:border-accent hover:text-ink"
+              >
+                {exp}
+              </Link>
+            ))}
           </div>
           {game.notes && <p className="mt-2 text-base text-ink-soft">{game.notes}</p>}
         </div>
@@ -84,6 +103,19 @@ export default async function GameDetailPage({
           {isOwner && <DeleteGameButton gameId={game.id} />}
         </div>
       </div>
+
+      {/* Moment of the Game callout */}
+      {game.moment_of_game && (
+        <section
+          aria-label="Moment of the game"
+          className="rounded border-l-4 border-accent bg-panel px-6 py-4"
+        >
+          <div className="text-xs font-semibold tracking-wider text-accent uppercase">
+            Moment of the game
+          </div>
+          <p className="mt-1 text-base text-ink">&ldquo;{game.moment_of_game}&rdquo;</p>
+        </section>
+      )}
 
       {/* Game Hex VP Breakdown */}
       <section className="space-y-4">
@@ -176,6 +208,71 @@ export default async function GameDetailPage({
             VP progression by generation
           </h2>
           <GenProgressionChart players={game.players} generations={game.generations} />
+          {swings.hasCurveData && (
+            <div className="mt-5 grid gap-3 border-t border-line pt-4 sm:grid-cols-3">
+              {swings.biggestSurge && (
+                <div className="rounded border border-line bg-oxide p-3.5">
+                  <div className="text-xs font-semibold text-muted">Biggest single-gen surge</div>
+                  <div className="num mt-1 text-[28px] leading-none text-accent">
+                    +{swings.biggestSurge.delta} VP
+                  </div>
+                  <div className="mt-1 text-xs text-ink-soft">
+                    {swings.biggestSurge.player} in Gen {swings.biggestSurge.generation} (
+                    {swings.biggestSurge.fromVp} → {swings.biggestSurge.toVp})
+                  </div>
+                </div>
+              )}
+
+              <div className="rounded border border-line bg-oxide p-3.5">
+                <div className="text-xs font-semibold text-muted">Lead changes</div>
+                <div className="num mt-1 text-[28px] leading-none text-ink">
+                  {swings.leadChanges}
+                </div>
+                <div className="mt-1 text-xs text-ink-soft">
+                  {swings.wireToWire
+                    ? `${game.winner_name} led wire-to-wire`
+                    : swings.leadChanges === 0
+                      ? "No lead changes recorded"
+                      : "Back-and-forth race for 1st"}
+                </div>
+              </div>
+
+              <div className="rounded border border-line bg-oxide p-3.5">
+                <div className="text-xs font-semibold text-muted">Turning point</div>
+                {swings.comeback ? (
+                  <>
+                    <div className="num mt-1 text-[28px] leading-none text-vp-greenery">
+                      Comeback win
+                    </div>
+                    <div className="mt-1 text-xs text-ink-soft">
+                      {swings.comeback.winner} trailed by {swings.comeback.deficitAtLateGen} VP at
+                      Gen {swings.comeback.lateGen}
+                    </div>
+                  </>
+                ) : swings.wireToWire ? (
+                  <>
+                    <div className="num mt-1 text-[28px] leading-none text-vp-awards">
+                      Wire-to-wire
+                    </div>
+                    <div className="mt-1 text-xs text-ink-soft">
+                      Never trailed from Gen 2 onward
+                    </div>
+                  </>
+                ) : swings.finalGenBurst ? (
+                  <>
+                    <div className="num mt-1 text-[28px] leading-none text-ink">
+                      +{swings.finalGenBurst.delta} VP
+                    </div>
+                    <div className="mt-1 text-xs text-ink-soft">
+                      Top final-gen burst by {swings.finalGenBurst.player}
+                    </div>
+                  </>
+                ) : (
+                  <div className="mt-1 text-xs text-muted">Steady progression</div>
+                )}
+              </div>
+            </div>
+          )}
         </section>
 
         {game.screenshot_url && (

@@ -1,3 +1,4 @@
+import { detectMetadataFromLog } from "./game-metadata";
 import type { AttackEvent, CardPlayEvent, ParsedGameLog, PlayerLogSummary } from "./types";
 
 function ensurePlayer(
@@ -325,7 +326,7 @@ export function parseGameLog(rawText: string): ParsedGameLog {
     }
   }
 
-  return {
+  const parsed: ParsedGameLog = {
     herokuGameId,
     generations: maxGen,
     players: playerOrder,
@@ -338,4 +339,10 @@ export function parseGameLog(rawText: string): ParsedGameLog {
     playerSummaries,
     totalLines: lines.length,
   };
+
+  const detected = detectMetadataFromLog(parsed, rawText);
+  parsed.detectedMap = detected.mapName;
+  parsed.detectedExpansions = detected.expansions;
+
+  return parsed;
 }

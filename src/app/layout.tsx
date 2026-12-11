@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Figtree, Saira_Condensed } from "next/font/google";
 import type { CSSProperties } from "react";
 import { DemoBanner } from "@/components/DemoBanner";
@@ -25,6 +25,16 @@ export const metadata: Metadata = {
   title: "Mars Ledger",
   description:
     "Mars Ledger tracks Terraforming Mars games from terraforming-mars.herokuapp.com. Dashboards are public; uploads need a verified account.",
+  applicationName: "Mars Ledger",
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "black-translucent",
+    title: "Mars Ledger",
+  },
+};
+
+export const viewport: Viewport = {
+  themeColor: "#1B100E",
 };
 
 export default async function RootLayout({

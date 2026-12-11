@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { validateDiscordWebhookUrl } from "@/lib/discord-webhook";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 
@@ -26,6 +27,7 @@ export async function PATCH(request: Request) {
     favorite_color?: string | null;
     favorite_card?: string | null;
     favorite_corporation?: string | null;
+    discord_webhook_url?: string | null;
   };
 
   const displayName = (body.display_name ?? "").trim();
@@ -36,7 +38,12 @@ export async function PATCH(request: Request) {
     );
   }
 
-  const payload = {
+  const webhookCheck = validateDiscordWebhookUrl(body.discord_webhook_url);
+  if (!webhookCheck.valid) {
+    return NextResponse.json({ error: webhookCheck.error }, { status: 400 });
+  }
+
+  const basePayload = {
     id: user.id,
     display_name: displayName,
     linked_player_name: (body.linked_player_name ?? "").trim() || displayName,
@@ -45,15 +52,30 @@ export async function PATCH(request: Request) {
     favorite_corporation: (body.favorite_corporation ?? "").trim() || null,
   };
 
-  const { error: upsertErr } = await supabase.from("profiles").upsert(payload, {
+  const fullPayload = {
+    ...basePayload,
+    discord_webhook_url: webhookCheck.normalized,
+  };
+
+  let { error: upsertErr } = await supabase.from("profiles").upsert(fullPayload, {
     onConflict: "id",
   });
+
+  if (
+    upsertErr &&
+    (upsertErr.code === "42703" || /discord_webhook_url/i.test(upsertErr.message))
+  ) {
+    const retry = await supabase.from("profiles").upsert(basePayload, {
+      onConflict: "id",
+    });
+    upsertErr = retry.error;
+  }
 
   if (upsertErr) {
     return NextResponse.json(
       {
         error: upsertErr.message.includes("column")
-          ? "Run supabase/migration_account_profiles.sql in your Supabase SQL Editor to enable favorite Color, Card, and Corporation fields."
+          ? "Run supabase/migration_v2_features.sql in your Supabase SQL Editor to enable Discord webhook fields."
           : upsertErr.message,
       },
       { status: 500 }
@@ -65,5 +87,5 @@ export async function PATCH(request: Request) {
     data: { display_name: displayName },
   });
 
-  return NextResponse.json({ ok: true, profile: payload });
+  return NextResponse.json({ ok: true, profile: fullPayload });
 }
