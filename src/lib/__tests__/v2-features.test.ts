@@ -3,6 +3,7 @@ import {
   buildGamePublishedDiscordPayload,
   validateDiscordWebhookUrl,
 } from "../discord-webhook";
+import { buildGameFingerprint, buildScoreSignature } from "../extractor";
 import {
   detectMetadataFromHerokuOptions,
   detectMetadataFromLog,
@@ -216,5 +217,52 @@ describe("discord webhook validation & embed builder", () => {
     expect(embed.fields.some((f) => f.name === "Setup" && f.value.includes("Hellas"))).toBe(true);
     expect(embed.fields.some((f) => f.name === "Moment of the Game")).toBe(true);
     expect(embed.fields.some((f) => f.name === "Hall of Records Broken")).toBe(true);
+  });
+});
+
+describe("duplicate game detection helpers", () => {
+  it("resolves aliases in fingerprint and matches score signatures despite name typos", () => {
+    const gameA = makeGame();
+    const extractedA = {
+      winner: "Colin",
+      generations: 10,
+      players: gameA.players.map((p) => ({
+        name: p.player_name,
+        corporation: p.corporation,
+        tr: p.tr,
+        milestones: p.milestones,
+        awards: p.awards,
+        greenery: p.greenery,
+        city: p.city,
+        cards: p.cards,
+        escape_penalty: p.escape_penalty,
+        total: p.total,
+        megacredits: p.megacredits,
+        time_seconds: p.time_seconds,
+        actions: p.actions,
+        vp_by_generation: p.vp_by_generation,
+      })),
+    };
+    const extractedAlias = {
+      ...extractedA,
+      players: extractedA.players.map((p) =>
+        p.name === "Colin" ? { ...p, name: "col" } : p
+      ),
+    };
+
+    const resolve = (n: string) => (n.toLowerCase() === "col" ? "Colin" : n);
+    expect(buildGameFingerprint(extractedA, resolve)).toBe(
+      buildGameFingerprint(extractedAlias, resolve)
+    );
+
+    const extractedTypo = {
+      ...extractedA,
+      players: extractedA.players.map((p) =>
+        p.name === "Colin" ? { ...p, name: "Coln", corporation: "Aphrodte" } : p
+      ),
+    };
+    expect(buildScoreSignature(10, extractedA.players)).toBe(
+      buildScoreSignature(10, extractedTypo.players)
+    );
   });
 });

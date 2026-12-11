@@ -115,11 +115,42 @@ export function computePlacements(game: ExtractedGame): Record<string, number> {
   return map;
 }
 
-export function buildGameFingerprint(game: ExtractedGame): string {
+export function buildGameFingerprint(
+  game: ExtractedGame,
+  resolveName?: (rawName: string) => string
+): string {
   const parts = game.players
-    .map((p) => `${p.name.trim().toLowerCase()}:${p.corporation.trim().toLowerCase()}:${p.total}`)
+    .map((p) => {
+      const name = (resolveName ? resolveName(p.name) : p.name).trim().toLowerCase();
+      return `${name}:${p.corporation.trim().toLowerCase()}:${p.total}`;
+    })
     .sort();
   return `${game.generations}|${parts.join("|")}`;
+}
+
+/**
+ * Name-independent VP breakdown signature (generations + sorted per-player VP breakdown).
+ * Catches duplicate uploads even when OCR slightly misspells a player/corp name or an alias differs.
+ */
+export function buildScoreSignature(
+  generations: number,
+  players: Array<{
+    tr: number;
+    milestones: number;
+    awards: number;
+    greenery: number;
+    city: number;
+    cards: number;
+    total: number;
+  }>
+): string {
+  const rows = players
+    .map(
+      (p) =>
+        `${p.tr}:${p.milestones}:${p.awards}:${p.greenery}:${p.city}:${p.cards}:${p.total}`
+    )
+    .sort();
+  return `${generations}|${rows.join("|")}`;
 }
 
 export function parseExtractionPayload(raw: Record<string, unknown>): ExtractedGame {

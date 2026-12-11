@@ -1,13 +1,14 @@
 import crypto from "crypto";
 import { NextResponse } from "next/server";
-import { computeLeaderboard, computeRecords } from "@/lib/analytics";
-import { fetchAllGames } from "@/lib/data";
+import { computeLeaderboard, computeRecords, resolveAlias } from "@/lib/analytics";
+import { fetchAliases, fetchAllGames } from "@/lib/data";
 import {
   buildGamePublishedDiscordPayload,
   postDiscordWebhook,
 } from "@/lib/discord-webhook";
 import {
   buildGameFingerprint,
+  buildScoreSignature,
   computePlacements,
   validateExtractedGame,
 } from "@/lib/extractor";
@@ -102,7 +103,12 @@ export async function POST(request: Request) {
       imgBuf = Buffer.from(await screenshot.arrayBuffer());
       imageHash = crypto.createHash("sha256").update(imgBuf).digest("hex");
     }
-    const fingerprint = buildGameFingerprint(game);
+    const aliases = await fetchAliases();
+    const rawFingerprint = buildGameFingerprint(game);
+    const canonicalFingerprint = buildGameFingerprint(game, (name) =>
+      resolveAlias(name, aliases)
+    );
+    const fingerprint = canonicalFingerprint;
 
     let logSummary = null;
     let logText: string | null = null;
@@ -131,8 +137,9 @@ export async function POST(request: Request) {
 
     const herokuGameId = logSummary?.herokuGameId ?? submittedHerokuId ?? null;
 
-    // Duplicate check
+    // Duplicate check (4 layers: canonical fingerprint, raw fingerprint, screenshot SHA-256, Heroku ID, + VP breakdown signature)
     const dupConditions = [`fingerprint.eq.${fingerprint}`];
+    if (rawFingerprint !== fingerprint) dupConditions.push(`fingerprint.eq.${rawFingerprint}`);
     if (imageHash) dupConditions.push(`image_hash.eq.${imageHash}`);
     if (herokuGameId) dupConditions.push(`heroku_game_id.eq.${herokuGameId}`);
 
@@ -144,9 +151,46 @@ export async function POST(request: Request) {
 
     if (existing && existing.length > 0) {
       return NextResponse.json(
-        { error: "This game has already been uploaded.", existingGameId: existing[0].id },
+        {
+          error: "Duplicate game detected: this match has already been uploaded.",
+          existingGameId: existing[0].id,
+        },
         { status: 409 }
       );
+    }
+
+    // Score-breakdown signature check catches duplicates even if OCR typoed a player/corp name
+    const incomingSig = buildScoreSignature(game.generations, game.players);
+    const { data: sameGenGames } = await supabase
+      .from("games")
+      .select("id, generations, game_players(tr, milestones, awards, greenery, city, cards, total)")
+      .eq("generations", game.generations);
+
+    if (sameGenGames && sameGenGames.length > 0) {
+      for (const candidate of sameGenGames) {
+        const candPlayers =
+          (candidate.game_players as Array<{
+            tr: number;
+            milestones: number;
+            awards: number;
+            greenery: number;
+            city: number;
+            cards: number;
+            total: number;
+          }> | null) ?? [];
+        if (candPlayers.length !== game.players.length) continue;
+        const candSig = buildScoreSignature(candidate.generations as number, candPlayers);
+        if (candSig === incomingSig) {
+          return NextResponse.json(
+            {
+              error:
+                "Duplicate game detected: a match with the exact same generations and VP breakdown already exists.",
+              existingGameId: candidate.id,
+            },
+            { status: 409 }
+          );
+        }
+      }
     }
 
     const filePrefix = `${user.id}/${Date.now()}-${crypto.randomBytes(4).toString("hex")}`;
